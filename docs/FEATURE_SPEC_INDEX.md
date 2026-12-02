@@ -268,3 +268,5 @@ Receipt-flow financial replay: `docs/specs/binance-demo-receipt-flow-portfolio.m
 Receipt-flow journal recovery: `docs/specs/binance-demo-receipt-flow-journal-recovery.md` — bounded durable gzip members, verified partial-write rollback and outcome-independent reuse of sealed portfolios after storage failure; economic policy unchanged.
 
 Receipt-flow bounded memory: `docs/specs/binance-demo-receipt-flow-memory.md` — lazy lossless forecast rows, one prediction vector and four-chunk quote cache with original financial engine and full journal parity; failed parents retained.
+
+Continuous Binance Spot Demo: `docs/specs/binance-demo-phase4-baseline-policy.md` — planned permanent worker, separate entry admission, continuous reconciliation and position protection, certified daily PnL and separate real-account decision.
