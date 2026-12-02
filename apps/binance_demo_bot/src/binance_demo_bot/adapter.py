@@ -26,7 +26,7 @@ BASE_URL = "https://demo-api.binance.com/api/v3/"
 PUBLIC_PATHS = frozenset(("/api/v3/ping", "/api/v3/time", "/api/v3/exchangeInfo",
                          "/api/v3/ticker/bookTicker", "/api/v3/klines", "/api/v3/depth", "/api/v3/avgPrice"))
 READ_PATHS = PUBLIC_PATHS | frozenset(("/api/v3/account",
-                        "/api/v3/openOrders", "/api/v3/order", "/api/v3/myTrades", "/api/v3/openOrderList", "/api/v3/orderList"))
+                        "/api/v3/openOrders", "/api/v3/allOrders", "/api/v3/order", "/api/v3/myTrades", "/api/v3/openOrderList", "/api/v3/orderList"))
 BODY_LIMIT = 8 * 1024 * 1024
 METADATA_LIMIT = 32 * 1024 * 1024
 
@@ -732,6 +732,27 @@ class BinanceDemoAdapter(DemoReadClient):
             return self._observation(data, meta)
         except (KeyError, TypeError, ValueError):
             raise AdapterError("SCHEMA_INVALID") from None
+
+    @_signed_read
+    def read_order_window(self, symbol, start_ms, end_ms, *, limit=1000):
+        symbol = self._symbol(symbol)
+        for value in (start_ms, end_ms, limit):
+            _integer(value, reason="INVALID_PARAMETERS")
+        if not 0 <= end_ms - start_ms < 86_400_000 or not 1 <= limit <= 1000:
+            raise AdapterError("INVALID_PARAMETERS")
+        params = dict(symbol=symbol, startTime=start_ms, endTime=end_ms, limit=limit)
+        raw, meta = self._request("/api/v3/allOrders", params, signed=True, weight=20)
+        if not isinstance(raw, list) or len(raw) > limit:
+            raise AdapterError("SCHEMA_INVALID")
+        try:
+            rows = [self._order(row) for row in raw]
+        except (KeyError, TypeError, ValueError):
+            raise AdapterError("SCHEMA_INVALID") from None
+        if (any(row["symbol"] != symbol or not start_ms <= row["time_ms"] <= end_ms for row in rows)
+                or len({row["order_id"] for row in rows}) != len(rows)):
+            raise AdapterError("SCHEMA_INVALID")
+        return dict(self._observation(rows, meta), symbol=symbol, start_ms=start_ms,
+                    end_ms=end_ms, saturated=len(rows) == limit)
 
     @_signed_read
     def read_order(self, symbol, order_id):

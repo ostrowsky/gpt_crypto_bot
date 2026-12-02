@@ -293,6 +293,38 @@ class AdapterCase(unittest.TestCase):
         self.reply(order(orderId=22))
         self.assert_reason("SCHEMA_INVALID", self.adapter.read_order, "BTCUSDT", 21)
 
+    def test_history_window_signed_get_and_scoped_result(self):
+        for rows, full in (([], False), ([order(status="CANCELED")], True)):
+            self.reply(rows)
+            result = self.adapter.read_order_window("BTCUSDT", 900, 1000, limit=1)
+            method, path, query, _, _ = self.calls[-1]
+            self.assertEqual((method, path), ("GET", "/api/v3/allOrders"))
+            params = parse_qs(query)
+            for key, value in dict(symbol="BTCUSDT", startTime="900", endTime="1000", limit="1").items():
+                self.assertEqual(params[key], [value])
+            self.assertIn("signature", params)
+            self.assertEqual(result["saturated"], full)
+            self.assertFalse(result["exchange_reconciled"])
+            if rows:
+                self.assertEqual(result["data"][0]["client_order_id"], "foreign-manual")
+                self.assertEqual(result["data"][0]["status"], "CANCELED")
+                self.assertEqual(result["data"][0]["ownership"], "UNATTRIBUTED")
+
+    def test_history_window_rejects_invalid_request_without_io(self):
+        for start, end, limit in ((2, 1, 10), (0, 86400000, 10), (False, 9, 1),
+                                  (1, 9, 1001), (1, 9, True)):
+            self.assert_reason("INVALID_PARAMETERS", self.adapter.read_order_window,
+                               "BTCUSDT", start, end, limit=limit)
+        self.assertFalse(self.calls)
+
+    def test_history_window_rejects_invalid_page(self):
+        for rows, limit in (([order(symbol="ETHUSDT")], 2), ([order(time=899)], 2),
+                            ([order(), order()], 2), ([order(), order(orderId=99)], 1),
+                            ({"rows": []}, 1)):
+            self.reply(rows)
+            self.assert_reason("SCHEMA_INVALID", self.adapter.read_order_window,
+                               "BTCUSDT", 900, 1000, limit=limit)
+
     def test_rest05_unknown_order_enum_not_invented_fill(self):
         for changes in ({"status": "FUTURE_ENUM"}, {"type": "FUTURE_TYPE"}, {"side": "LONG"},
                         {"executedQty": "3"}, {"price": "NaN"}):

@@ -21,6 +21,17 @@ not absence evidence. Do not log exchange messages, credentials or signatures.
 Not-found, malformed/foreign responses and unavailable queries retain the
 action's QUERY_REQUIRED, never REJECTED, ACK or proof of never sent. No resend.
 
+REC-02H: A read-only reviewer may query signed Demo GET /api/v3/allOrders
+for one symbol and an explicit inclusive window of up to 86,400,000 ms,
+with a limit of 1..1000. Preserve order/client identifiers, time, native
+status, quantities, unattributed ownership and audit provenance. Reject
+foreign symbols, duplicate order IDs, out-of-window rows and oversized
+or malformed responses. Mark a full page as saturated. Empty and short pages
+describe only returned records for that window. Neither can resolve an
+ambiguous send by absence. Compare with known orders over the same period
+and match execution economics against the original symbol/order/trade keys.
+This observation has no order-send, journal-transition or admission authority.
+
 REC-03: Each recovery pass performs at most one logical action lookup and
 durably records its attempt/check time and next
 query time before querying. Retry delay is 10,20,40,80,160,300 seconds, then
