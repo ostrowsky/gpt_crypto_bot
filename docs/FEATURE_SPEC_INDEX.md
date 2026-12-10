@@ -274,3 +274,5 @@ Continuous Binance Spot Demo: `docs/specs/binance-demo-phase4-baseline-policy.md
 Continuous Demo lifecycle checks: `docs/specs/binance-demo-phase4-baseline-policy.md` — implemented check coordinator with separate policy admission, independent account/protection/market checks and no order sender; live integration pending.
 
 Continuous Demo read verification: `docs/specs/binance-demo-phase4-baseline-policy.md` — signed account and public market observations, read-only pilot ledger continuity, and durable GET-only checks before execution integration.
+
+Demo learning trades: `docs/specs/binance-demo-learning-trading.md` — independently admitted protected samples, legacy exposure reconciliation and cycle-scoped training data.

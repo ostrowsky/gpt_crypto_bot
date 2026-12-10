@@ -124,13 +124,16 @@ class PilotService:
             source_kind='ACTUAL_DEMO',private_delivery_matched=delivered,fees=inventory['fees'],
             fills_N=inventory['fills_n'],daily_objective_eligible=False,
             snapshot_id=state['snapshot_id'],opening_sha256=self.book._binding.get('opening_sha256'))
-        if not any(o['cycle']==state['cycles'] for o in self.book.outcomes()):self.book.outcome(outcome)
+        if not any(o['cycle']==state['cycles'] for o in self.book.outcomes()):
+            self._record_outcome(outcome,rows)
         state.update(phase='IDLE',qualified=bool(state.get('qualified') or delivered),
             entry_killed=bool(state.get('entry_killed') or not delivered or emergency),
             last_equity=text(equity),peak_equity=text(max(equity,Decimal(state.get('peak_equity','100')))),
             next_entry_ms=state['origin_ms']+10800000,reason=reason,protection_action=None,
             dust_usdt=text(self._position_value(inventory,snapshot,ask=True)))
         return self._save(state)
+    def _record_outcome(self,outcome,rows):
+        self.book.outcome(outcome)
     def tick(self):
         with localcontext(Context(prec=50)):
             state=self.book.state() or dict(phase='IDLE',cycles=0,qualified=False,entry_killed=False,
@@ -308,6 +311,14 @@ class PilotService:
 
 
 class LiveGateway(MatchingGateway):
+    @staticmethod
+    def snapshot_provenance(barmeta,quotes):
+        return {}
+
+    @staticmethod
+    def closed_bars(bars,meta,now):
+        return [r for r in bars if int(r[6])<now]
+
     def __init__(self,client,evidence,reader):
         super().__init__(client);self.evidence=evidence;self.reader=reader;self.market=DemoMarketClient(client)
         self.info=None;self.info_at=0;self.cache={}
@@ -336,7 +347,7 @@ class LiveGateway(MatchingGateway):
         quotes=self.market.read_book_tickers(['BTCUSDT']);book=quotes['data'][0]
         avg,avgmeta=c.request_public('/api/v3/avgPrice',{'symbol':'BTCUSDT'},weight=2)
         bars,barmeta=c.request_public('/api/v3/klines',{'symbol':'BTCUSDT','interval':'15m','limit':5},weight=2)
-        now=time.time_ns()//1000000;closed=[r for r in bars if int(r[6])<now]
+        now=time.time_ns()//1000000;closed=self.closed_bars(bars,barmeta,now)
         if len(closed)<3:fail('PILOT_FEATURE_GAP')
         last,prev,third=closed[-1],closed[-2],closed[-3]
         if int(last[0])-int(prev[0])!=900000 or int(prev[0])-int(third[0])!=900000:fail('PILOT_FEATURE_GAP')
@@ -347,7 +358,8 @@ class LiveGateway(MatchingGateway):
         balances={r['asset']:{k:text(r[k]) for k in ('free','locked')} for r in account['data']['balances']}
         return dict(now_ms=now,bid=book['bidPrice'],ask=book['askPrice'],average=avg['price'],metadata=self.info,
             balances=balances,stream_ok=self.reader.health()['transport_healthy'],open_orders=orders,
-            features=features,feature_end_ms=int(last[6]),snapshot_id=_sha(dict(account=account['source_sha256'],
+            features=features,feature_end_ms=int(last[6]),**self.snapshot_provenance(barmeta,quotes),
+            snapshot_id=_sha(dict(account=account['source_sha256'],
                 book=quotes['source_sha256'],bars=_sha(bars),at=now)),account_identity=account['data']['account_identity'])
     def fill_rows(self,ids):
         result=[]

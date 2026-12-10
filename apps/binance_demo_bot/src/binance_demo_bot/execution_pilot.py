@@ -146,17 +146,25 @@ class MatchingGateway:
 
 
 class PilotJournal:
+    mode='EXECUTION_QUALIFICATION'
+    journal_database='pilot/journal.sqlite'
+    journal_scope='whole-account-opening'
+
+    def _admission_binding(self):
+        return {}
+
     def __init__(self,paths,*,account_identity,start_ms,expires_ms,initial_balances,enabled=False,opening_sha256=None):
         self._audit=None;self._binding=None;self._actions={};self._state={};self._outcomes=[];self.enabled=enabled
         self._source=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         if type(enabled) is not bool or not re.fullmatch('[0-9a-f]{64}',account_identity):fail('PILOT_INVALID')
         if type(start_ms) is not int or type(expires_ms) is not int or not 0<expires_ms-start_ms<=86_400_000:fail('PILOT_INVALID')
         binding=dict(account_identity=account_identity,start_ms=start_ms,expires_ms=expires_ms,
-            initial_balances=initial_balances,opening_sha256=opening_sha256,mode='EXECUTION_QUALIFICATION',
-            quote='30',budget='100',max_cycles=8,loss_stop='1',max_exposure='32',max_dust='2')
+            initial_balances=initial_balances,opening_sha256=opening_sha256,mode=self.mode,
+            quote='30',budget='100',max_cycles=8,loss_stop='1',max_exposure='32',max_dust='2',
+            **self._admission_binding())
         try:
             self._audit=AuditJournal(paths,account_alias='demo-primary',episode_id='opening-candidate-20261027',
-                scope_id='whole-account-opening',database='pilot/journal.sqlite',max_bytes=256*1024*1024)
+                scope_id=self.journal_scope,database=self.journal_database,max_bytes=256*1024*1024)
             for row in self._audit.read(limit=1000):
                 if row['kind']=='DECISION':self._apply(row['data'])
             after=1000
