@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import sqlite3
 import time
 import uuid
@@ -18,6 +19,7 @@ from .interaction_audit import AuditJournal
 from .isolation import AppPaths, load_demo_credentials
 from .journal import WriterBusy, _WriterLease
 from . import learning_inventory_proof as inventory_proof
+from . import learning_protection, learning_requalification as timer_review
 from .market_data import DemoMarketClient
 from .pilot_research import learning_handoff, reference_replay
 from .pilot_service import LiveGateway, PilotService, pilot_sleep_seconds, write_json
@@ -38,7 +40,8 @@ def now_ms():
 
 def policy_source():
     folder = Path(__file__).parent
-    names = ('learning_trading.py','learning_inventory_proof.py','execution_pilot.py','pilot_service.py','pilot_research.py',
+    names = ('learning_trading.py','learning_inventory_proof.py','learning_protection.py',
+             'learning_requalification.py','execution_pilot.py','pilot_service.py','pilot_research.py',
              'adapter.py','usdt_scope.py','order_validation.py','private_stream.py')
     return _sha({name: hashlib.sha256((folder/name).read_bytes()).hexdigest() for name in names})
 
@@ -201,6 +204,29 @@ class LearningBook(PilotJournal):
         super()._apply(event)
         if event['operation']=='DECISION' and event['value'].get('action')=='SHARED_RISK':
             self.shared_peak=Decimal(event['value']['peak'])
+        if event['operation']=='DECISION' and event['value'].get('action')=='TIMER_REQUALIFICATION':
+            change=event['value']
+            if (getattr(self,'qualification',None) or change['admission_id']!=self.ticket['admission_id']
+                    or change['previous_source']!=self.ticket['source_sha256']
+                    or self._state.get('phase')!='IDLE' or not self._state.get('entry_killed')
+                    or change['review']['reviewed_cycle']!=self._state.get('cycles')
+                    or change['review']['timing']['state']!='PASS'):
+                fail('LEARNING_REQUALIFICATION_INTEGRITY')
+            self.qualification=change
+            self.shared_peak=max(Decimal(change['review']['reviewed_peak']),
+                                 getattr(self,'shared_peak',Decimal(self.ticket['inherited_peak'])))
+            self._state=dict(self._state,entry_killed=False,reason='TIMER_REQUALIFIED')
+
+    def active_source(self):
+        change=getattr(self,'qualification',None)
+        return change['current_source'] if change else self.ticket['source_sha256']
+
+    def qualify_timer(self,proof):
+        if getattr(self,'qualification',None):
+            fail('LEARNING_ALREADY_REQUALIFIED')
+        self.decision(dict(action='TIMER_REQUALIFICATION',admission_id=self.ticket['admission_id'],
+                      previous_source=self.ticket['source_sha256'],current_source=policy_source(),
+                      review=proof,at_ms=now_ms()))
 
     def call(self, action, method, path, params, broker):
         if method == 'POST' and params.get('side') == 'BUY' and action not in self.actions():
@@ -221,6 +247,9 @@ class LearningBook(PilotJournal):
 
 
 class LearningService(PilotService):
+    def _protection_timing(self,state,snapshot,buy_response,protect_response,buys):
+        learning_protection.apply_measurement(state,snapshot,buy_response,protect_response,buys)
+
     def tick(self):
         state = self.book.state()
         if (state.get('phase','IDLE') == 'IDLE'
@@ -293,7 +322,13 @@ def admission_status(paths, legacy, now, operation):
     if ticket:
         if ticket['legacy_tip'] != legacy['tip'] or ticket['account_identity'] != legacy['account_identity']:
             reasons.append('LEARNING_PARENT_CHANGED')
-        if ticket['source_sha256'] != policy_source():
+        active_source=ticket['source_sha256']
+        if active_source != policy_source():
+            with closing(records(paths.runtime_path(LearningBook.journal_database))) as history:
+                for event in history:
+                    if event['operation']=='DECISION' and event['value'].get('action')=='TIMER_REQUALIFICATION':
+                        active_source=event['value']['current_source']
+        if active_source != policy_source():
             reasons.append('LEARNING_SOURCE_CHANGED')
         if not ticket['start_ms'] <= now < ticket['expires_ms']:
             reasons.append('LEARNING_ADMISSION_EXPIRED')
@@ -402,12 +437,40 @@ def reconciled_opening(client, legacy):
     return balances, at
 
 
+def requalify(paths,client,legacy,ticket,history):
+    if (not ticket or ticket['source_sha256']!=timer_review.PREVIOUS_SOURCE
+            or ticket['history_sha256']!=history['history_sha256']):
+        fail('LEARNING_REQUALIFICATION_SOURCE')
+    status=admission_status(paths,legacy,now_ms(),'requalify')
+    if set(status['blockers']) - {'LEARNING_SOURCE_CHANGED'}:
+        fail('LEARNING_REQUALIFICATION_BLOCKED')
+    for marker in ('pilot/stop-entries',FOLDER+'/stop-entries'):
+        if paths.runtime_path(marker).exists():
+            fail('LEARNING_REVOKED')
+    def no_order():
+        fail('LEARNING_REQUALIFICATION_READ_ONLY')
+    with closing(LearningBook(paths,ticket,before_buy=no_order)) as book:
+        if getattr(book,'qualification',None):
+            if book.active_source()!=policy_source():
+                fail('LEARNING_REQUALIFICATION_SOURCE')
+            return book.qualification
+        state=book.state()
+        if not (state.get('phase')=='IDLE' and state.get('entry_killed') and state.get('qualified')
+                and state.get('cycles')==1 and state.get('reason')=='PROBE_TIME'):
+            fail('LEARNING_REQUALIFICATION_PHASE')
+        proof=timer_review.review(paths,client,legacy,ticket,book)
+        if now_ms()>=ticket['expires_ms']:
+            fail('LEARNING_ADMISSION_EXPIRED')
+        book.qualify_timer(proof)
+        return book.qualification
+
+
 def execute(paths, client, legacy, ticket, stack, once):
     def guard():
         reasons = legacy_review(legacy,now_ms())['blockers']
         current_inventory = needs_inventory_proof(legacy,now_ms(),reasons) and inventory_ticket_applies(ticket,legacy)
         if ((reasons and not current_inventory) or ticket['legacy_tip']!=legacy['tip']
-                or ticket['source_sha256']!=policy_source() or ticket['policy']!=POLICY
+                or book.active_source()!=policy_source() or ticket['policy']!=POLICY
                 or paths.runtime_path('pilot/stop-entries').exists()):
             fail('LEARNING_ENTRY_BLOCKED')
         if not reader.health()['transport_healthy']:
@@ -439,6 +502,7 @@ def execute(paths, client, legacy, ticket, stack, once):
         checked = now_ms()
         outcomes = book.outcomes()
         status = dict(mode=book.mode, policy=POLICY, admission_id=ticket['admission_id'],
+                      pid=os.getpid(),entry_killed=state.get('entry_killed'),next_entry_ms=state.get('next_entry_ms'),
                       phase=state['phase'], reason=state.get('reason'), closed_cycles=len(outcomes),
                       checked_at_ms=checked, expires_ms=ticket['expires_ms'], promotion_allowed=False)
         write_json(paths.runtime_path(FOLDER+'/status.json'),status)
@@ -452,7 +516,7 @@ def execute(paths, client, legacy, ticket, stack, once):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    for flag in ('check','admit','run'):
+    for flag in ('check','admit','run','requalify'):
         group.add_argument('--'+flag,action='store_const',const=flag,dest='operation')
     parser.add_argument('--once',action='store_true',help='Stop after a flat cycle; supervise open or uncertain orders')
     args = parser.parse_args(argv)
@@ -471,8 +535,10 @@ def main(argv=None):
             ticket = read_ticket(paths)
             if operation!='run':
                 report['reference'] = verified_history(paths)
+            verifying_source=(operation=='requalify' and ticket and
+                              set(report['blockers']) <= {'LEARNING_SOURCE_CHANGED'})
             if (operation=='check' or (report['blockers'] and not report['can_attempt_inventory_proof']
-                                      and not (operation=='run' and ticket))):
+                                      and not (operation=='run' and ticket) and not verifying_source)):
                 return 2 if report['blockers'] else 0
             if operation=='admit' and ticket:
                 return 0
@@ -484,6 +550,10 @@ def main(argv=None):
                 ticket = register(paths,client,legacy,report['reference'])
                 report.update(admission_status(paths,legacy,now_ms(),operation))
                 report.update(admission_id=ticket['admission_id'],registered=True)
+            elif operation=='requalify':
+                amendment=requalify(paths,client,legacy,ticket,report['reference'])
+                report.update(admission_status(paths,legacy,now_ms(),operation))
+                report.update(requalified=True,timing=amendment['review']['timing'])
             else:
                 client.sync_clock()
                 if client.read_account()['data']['account_identity']!=ticket['account_identity']:

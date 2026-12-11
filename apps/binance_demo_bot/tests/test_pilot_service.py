@@ -31,8 +31,13 @@ class Exchange:
             if self.unknown_protection:raise TimeoutError()
             orders=[dict(symbol='BTCUSDT',orderId=self.counter*10+i,clientOrderId=p[k])
                     for i,k in enumerate(('aboveClientOrderId','belowClientOrderId'))]
+            legs=[dict(order,orderListId=self.counter,side='SELL',type=kind,status='NEW',
+                       origQty=p['quantity'],executedQty='0',transactTime=self.now,
+                       workingTime=self.now if kind=='LIMIT_MAKER' else -1)
+                  for order,kind in zip(orders,('LIMIT_MAKER','STOP_LOSS'))]
             r=dict(symbol='BTCUSDT',orderListId=self.counter,listClientOrderId=p['listClientOrderId'],
-                   listOrderStatus='EXECUTING',orders=orders)
+                   contingencyType='OCO',listOrderStatus='EXECUTING',listStatusType='EXEC_STARTED',
+                   transactionTime=self.now,orders=orders,orderReports=legs)
             self.lists[p['listClientOrderId']]=r
             for order in orders:self.orders[order['orderId']]=dict(order,status='NEW',executedQty='0')
             return r
@@ -46,10 +51,11 @@ class Exchange:
         qty=Decimal(p['quoteOrderQty'])/100 if p['side']=='BUY' else Decimal(p['quantity'])
         if self.partial_buy and p['side']=='BUY':qty/=2
         fee=qty*Decimal('.001') if p['side']=='BUY' else qty*100*Decimal('.001')
-        row=dict(symbol='BTCUSDT',trade_id=self.counter,order_id=self.counter,side=p['side'],quantity=str(qty),
+        row=dict(symbol='BTCUSDT',trade_id=self.counter,order_id=self.counter,side=p['side'],quantity=str(qty),exchange_event_time_ms=self.now,
             quote_quantity=str(qty*100),commission_asset='BTC' if p['side']=='BUY' else 'USDT',commission_quantity=str(fee))
         self.rows.append(row)
-        r=dict(symbol='BTCUSDT',clientOrderId=p['newClientOrderId'],orderId=self.counter,
+        r=dict(symbol='BTCUSDT',clientOrderId=p['newClientOrderId'],orderId=self.counter,side=p['side'],
+               type='MARKET',transactTime=self.now,fills=[dict(tradeId=self.counter,qty=str(qty))],
                status='PARTIALLY_FILLED' if self.partial_buy and p['side']=='BUY' else 'FILLED',
                executedQty=str(qty),cummulativeQuoteQty=str(qty*100))
         self.orders[self.counter]=r
@@ -83,6 +89,20 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.api.pilot_sleep_seconds({'phase':'OPEN','deadline_ms':2000},1000),1)
         self.assertEqual(self.api.pilot_sleep_seconds({'phase':'RECOVERY_REQUIRED','reason':'MARKET_RATE_BUDGET'},1000),60)
         self.assertEqual(self.api.pilot_sleep_seconds({'phase':'RECOVERY_REQUIRED','reason':'PILOT_QUERY_REQUIRED'},1000),10)
+
+    def test_lt07_specialized_timing_receives_owned_native_responses_after_verification(self):
+        calls=[]
+        def record(state,snapshot,buy,protection,fills):
+            calls.append((state['phase'],buy['orderId'],len(protection['orders']),len(fills)))
+            state.update(unprotected_duration_ms=None,entry_killed=True,reason='UNPROTECTED_TIMING_UNKNOWN')
+        self.service._protection_timing=record
+        result=self.service.tick()
+        self.assertEqual(calls,[('OPEN',self.exchange.rows[0]['order_id'],2,1)])
+        self.assertEqual(result['phase'],'OPEN')
+        self.assertTrue(result['entry_killed'])
+        self.exchange.now+=61000
+        self.assertEqual(self.service.tick()['phase'],'IDLE')
+        self.assertEqual(len(self.book.outcomes()),1)
 
     def test_usd04_rate_pause_in_flat_idle_does_not_permanently_halt_worker(self):
         from binance_demo_bot.adapter import AdapterError

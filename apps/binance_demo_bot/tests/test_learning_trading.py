@@ -12,6 +12,72 @@ from test_pilot_service import Exchange
 
 
 class LearningTradesTests(unittest.TestCase):
+    def test_one_timer_amendment_preserves_attempts_cadence_and_later_stop_on_restart(self):
+        from unittest.mock import patch
+        with patch.object(self.mode,'policy_source',return_value='1'*64):
+            self.ticket=self.mode.make_ticket(self.legacy,self.start,self.seed,'d'*64)
+        self.legacy['attempts']=3
+        with closing(self.book()) as book:
+            state=dict(phase='IDLE',cycles=1,entry_killed=True,qualified=True,
+                       reason='PROBE_TIME',next_entry_ms=self.start+10_800_000)
+            book.save_state(state)
+            proof={'timing':{'state':'PASS'},'reviewed_cycle':1,'reviewed_peak':'100.4'}
+            with patch.object(self.mode,'policy_source',return_value='2'*64):
+                book.qualify_timer(proof)
+                self.assertEqual(book.active_source(),'2'*64)
+                self.assertEqual(book.shared_peak,Decimal('100.4'))
+                self.assertFalse(book.state()['entry_killed'])
+                self.assertEqual(book.state()['next_entry_ms'],state['next_entry_ms'])
+                self.assertEqual(book.state()['cycles'],1)
+                book.save_state(dict(state,reason='NEW_PROTECTION_FAILURE'))
+        with closing(self.book()) as reopened:
+            self.assertTrue(reopened.state()['entry_killed'])
+            self.assertEqual(reopened.state()['reason'],'NEW_PROTECTION_FAILURE')
+            self.assertEqual(reopened.active_source(),'2'*64)
+            with self.assertRaisesRegex(AdapterError,'ALREADY_REQUALIFIED'):
+                reopened.qualify_timer(proof)
+            self.assertEqual(self.mode.read_ticket(self.paths),self.ticket)
+
+    def test_disallow_requalification_of_open_expired_or_changed_parent(self):
+        from unittest.mock import Mock,patch
+        now=self.mode.now_ms()
+        for change in ('open','source','expired','stop','parent','reference'):
+            with self.subTest(change=change),TemporaryDirectory(dir=self.fixture_dir) as folder:
+                self.paths=AppPaths(Path(folder))
+                start=now-self.mode.DAY_MS-1 if change=='expired' else now
+                old='9'*64 if change=='source' else self.mode.timer_review.PREVIOUS_SOURCE
+                with patch.object(self.mode,'policy_source',return_value=old):
+                    self.ticket=self.mode.make_ticket(self.legacy,start,self.seed,'d'*64)
+                with closing(self.book()) as book:
+                    book.save_state(dict(phase='OPEN' if change=='open' else 'IDLE',cycles=1,
+                                         entry_killed=True,reason='PROBE_TIME',qualified=True))
+                if change=='stop':
+                    self.paths.runtime_path('learning-trading/stop-entries').touch()
+                legacy=dict(self.legacy,tip='x' if change=='parent' else self.legacy['tip'])
+                history={'history_sha256':'f'*64 if change=='reference' else 'd'*64}
+                with patch.object(self.mode.timer_review,'review') as review:
+                    with self.assertRaises(AdapterError):
+                        self.mode.requalify(self.paths,Mock(),legacy,self.ticket,history)
+                    review.assert_not_called()
+
+    def test_requalification_is_idempotent_and_keeps_original_ticket_and_cadence(self):
+        from unittest.mock import Mock,patch
+        now=self.mode.now_ms()
+        with patch.object(self.mode,'policy_source',return_value=self.mode.timer_review.PREVIOUS_SOURCE):
+            self.ticket=self.mode.make_ticket(self.legacy,now,self.seed,'d'*64)
+        with closing(self.book()) as book:
+            book.save_state(dict(phase='IDLE',cycles=1,entry_killed=True,reason='PROBE_TIME',
+                                 qualified=True,next_entry_ms=now+10_800_000))
+        history={'history_sha256':'d'*64}
+        with patch.object(self.mode.timer_review,'review',return_value={
+                'timing':{'state':'PASS'},'reviewed_cycle':1,'reviewed_peak':'100'}) as review:
+            first=self.mode.requalify(self.paths,Mock(),self.legacy,self.ticket,history)
+            second=self.mode.requalify(self.paths,Mock(),self.legacy,self.ticket,history)
+        self.assertEqual(first,second)
+        self.assertEqual(review.call_count,1)
+        self.assertEqual(self.mode.read_ticket(self.paths)['expires_ms'],now+self.mode.DAY_MS)
+        self.assertEqual(self.mode.admission_status(self.paths,self.legacy,now+1000,'run')['blockers'],[])
+
     def test_qualified_current_inventory_survives_restart_with_historical_unknown(self):
         from unittest.mock import Mock, patch
         current=self.mode.now_ms()

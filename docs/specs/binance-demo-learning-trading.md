@@ -70,6 +70,33 @@ execution outcomes. A timely fill is not evidence of portfolio alpha.
   as-of inventory observation, not global history completeness or daily PnL.
   Existing stop-entries revokes qualification and preserves supervision of exits.
 
+* LT-07. For an owned BTCUSDT BUY measure unprotected exposure from the earliest
+  confirmed exchange fill to exchange activation of the owned SELL OCO. Require
+  the fill set to match the acquired order, the two accepted protective legs
+  and their order IDs, and the owned OCO to be verified. Negative, missing,
+  inconsistent, or unbound times mean UNKNOWN and block further entries.
+  A duration above 10,000 ms blocks further entries. Preserve the separate
+  elapsed time from decision to confirmation and supervise protection and exits
+  after a timing failure. The previous pilot timer remains the default for other modes.
+* LT-08. An explicit one-time timer requalification may continue the **same**
+  learning ticket, closing journal and cohort after the single first cycle
+  closed with private delivery matched. It is eligible only for the deployed
+  pre-fix code, an isolated timer stop with no later entry, the original
+  unexpired admission and unchanged parent, complete known ACKs and native
+  fills and protective acceptance proving LT-07 PASS. Reconcile signed current
+  balances and all open orders against the same opening and owned fills,
+  shared exposure, attempt and drawdown limits. Keep the original expiration,
+  previous stop record, original source, cadence, high-water marks, outcomes
+  and IDs. Append a single qualification record for the exact new code and
+  current cycle. Do not clear other stops. Repeated invocations and a crash
+  during qualification cannot authorize an additional reset. Acquire the
+  shared executor lease before qualifying; verify runner identity/flat state
+  before stopping the previous process. On restart honor stop-entries,
+  elapsed time and a later protection breach. Maximum-history replay and
+  frozen technical policy remain required. Report separately actual entries,
+  local observation latency, exchange fill-to-protection latency, fills and
+  handoff eligibility. The regular three-hour cadence still applies.
+
 ## Operator interface
 
 From `apps/binance_demo_bot` run the following commands with the app's own
@@ -97,3 +124,7 @@ automatic renewal. Review files, the ticket journal, worker status, outcomes
 and learning handoff live under `.runtime/learning-trading/`.
 With `--run --once` the worker stops after its first flat cycle. If it has
 started a position or has an uncertain action it continues supervising it.
+For the LT-08 timer incident, stop the verified flat old worker and run
+`python -m binance_demo_bot.learning_trading --requalify` from the application
+environment. Verify the emitted timing proof, then use the usual `--run`.
+The existing journal is the authoritative record of the qualification.

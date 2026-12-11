@@ -18,7 +18,7 @@ from .order_validation import DemoTradeValidator
 RATE_REASONS={'MARKET_RATE_BUDGET','LOCAL_RATE_BUDGET','RATE_LIMITED'}
 CLOCK_REASONS={'CLOCK_UNSYNCED','CLOCK_STALE','CLOCK_QUALITY','CLOCK_JUMP','TIMESTAMP_REJECTED'}
 POSITION_FIELDS={'fill_price','protected_quantity','take_profit','stop_loss','deadline_ms',
-    'unprotected_duration_ms','protection_action'}
+    'unprotected_duration_ms','protection_action','protection_timing','decision_to_confirmation_ms'}
 RECOVERY_FIELDS={'recovery_phase','recovery_attempts','recovery_last_checked_ms',
     'recovery_next_query_ms','recovery_last_reason'}
 
@@ -241,10 +241,13 @@ class PilotService:
         if not self.gateway.protection_ok(protection,plan['quantity']):fail('PILOT_PROTECTION_UNVERIFIED')
         snapshot=self.gateway.snapshot()
         state.update(phase='OPEN',deadline_ms=state['origin_ms']+(60000 if state.get('technical_probe',state['cycles']==1) else 900000),
-            protected_quantity=plan['quantity'],take_profit=plan['take_profit'],stop_loss=plan['stop_loss'],
-            unprotected_duration_ms=snapshot['now_ms']-state['origin_ms'])
-        if state['unprotected_duration_ms']>10000:state.update(entry_killed=True,reason='UNPROTECTED_DEADLINE_BREACH')
+            protected_quantity=plan['quantity'],take_profit=plan['take_profit'],stop_loss=plan['stop_loss'])
+        self._protection_timing(state,snapshot,response,protection,buys)
         return self._save(state)
+
+    def _protection_timing(self,state,snapshot,buy_response,protect_response,buys):
+        state['unprotected_duration_ms']=snapshot['now_ms']-state['origin_ms']
+        if state['unprotected_duration_ms']>10000:state.update(entry_killed=True,reason='UNPROTECTED_DEADLINE_BREACH')
 
     def recover_once(self):
         state=self.book.state()
