@@ -12,6 +12,69 @@ from test_pilot_service import Exchange
 
 
 class LearningTradesTests(unittest.TestCase):
+    def test_qualified_current_inventory_survives_restart_with_historical_unknown(self):
+        from unittest.mock import Mock, patch
+        current=self.mode.now_ms()
+        proof={'scope':'AS_OF_SPOT_INVENTORY','historical_outcome':'UNKNOWN','legacy_tip':self.legacy['tip']}
+        self.legacy.update(unresolved={'buy-5':{'method':'POST','path':'/api/v3/order',
+                                        'params':{'side':'BUY','quoteOrderQty':'30'}}},attempts=5)
+        self.legacy['state']['phase']='RECOVERY_REQUIRED'
+        client=Mock()
+        with patch.object(self.mode.inventory_proof,'eligible',return_value=True), \
+             patch.object(self.mode.inventory_proof,'prove',return_value=(self.seed,current,proof)) as prove:
+            self.assertFalse(self.mode.admission_status(self.paths,self.legacy,current,'admit')['can_register'])
+            ticket=self.mode.register(self.paths,client,self.legacy,{'history_sha256':'d'*64})
+            prove.assert_called_once_with(self.paths,client,self.legacy)
+            self.assertEqual(ticket['inventory_proof'],proof)
+            self.assertEqual(ticket['inherited_attempts'],5)
+            self.assertEqual(ticket,self.mode.read_ticket(self.paths))
+            result=self.mode.admission_status(self.paths,self.legacy,current+1000,'run')
+            self.assertEqual(result['blockers'],[])
+            self.assertEqual(result['unresolved_actions'],['buy-5'])
+            self.assertEqual(result['reserved_quote_usdt'],'30')
+            self.assertEqual(result['legacy_exposure_basis'],'TICKET_REQUIRES_FRESH_SPOT_CHECK')
+            self.legacy['tip']='f'*64
+            self.assertIn('LEARNING_PARENT_CHANGED',
+                          self.mode.admission_status(self.paths,self.legacy,current+1000,'run')['blockers'])
+
+    def test_failed_inventory_proof_cannot_grant_or_mint_ticket(self):
+        from unittest.mock import Mock, patch
+        self.legacy.update(unresolved={'buy-5':{'method':'POST','path':'/api/v3/order',
+                                        'params':{'side':'BUY','quoteOrderQty':'30'}}},attempts=5)
+        self.legacy['state']['phase']='RECOVERY_REQUIRED'
+        with patch.object(self.mode.inventory_proof,'eligible',return_value=True), \
+             patch.object(self.mode.inventory_proof,'prove',side_effect=AdapterError('STALE_OBSERVATION')):
+            with self.assertRaisesRegex(AdapterError,'STALE_OBSERVATION'):
+                self.mode.register(self.paths,Mock(),self.legacy,{'history_sha256':'d'*64})
+            self.assertIsNone(self.mode.read_ticket(self.paths))
+
+    def test_admitted_legacy_exception_rechecks_exchange_before_an_actual_buy(self):
+        from contextlib import ExitStack
+        from unittest.mock import Mock, patch
+        self.start=self.exchange.now=self.mode.now_ms()
+        self.legacy['state']['phase']='RECOVERY_REQUIRED'
+        self.legacy.update(unresolved={'buy-5':{'method':'POST','path':'/api/v3/order',
+                              'params':{'side':'BUY','quoteOrderQty':'30'}}},attempts=5)
+        proof={'scope':'AS_OF_SPOT_INVENTORY','historical_outcome':'UNKNOWN','legacy_tip':self.legacy['tip']}
+        self.ticket=self.mode.make_ticket(self.legacy,self.start,self.seed,'d'*64,inventory=proof)
+        with closing(self.book()):
+            pass
+        self.exchange.close=lambda:None
+        reader=Mock()
+        reader.health.return_value={'transport_healthy':True}
+        client=Mock()
+        with ExitStack() as stack:
+            for name,value in [('LearningGateway',self.exchange),('PrivateEventReader',reader),
+                               ('AccountEvidenceStore',Mock())]:
+                stack.enter_context(patch.object(self.mode,name,return_value=value))
+            stack.enter_context(patch.object(self.mode.inventory_proof,'eligible',return_value=True))
+            recheck=stack.enter_context(patch.object(self.mode.inventory_proof,'confirm_current',
+                                               side_effect=AdapterError('CURRENT_BALANCE_CHANGED')))
+            status=self.mode.execute(self.paths,client,self.legacy,self.ticket,stack,True)
+            recheck.assert_called_once_with(client,self.legacy['account_identity'])
+            self.assertEqual(status['reason'],'CURRENT_BALANCE_CHANGED')
+            self.assertFalse(self.exchange.calls)
+
     def setUp(self):
         from binance_demo_bot import learning_trading
         self.mode = learning_trading

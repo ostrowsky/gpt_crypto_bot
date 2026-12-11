@@ -17,6 +17,7 @@ from .execution_pilot import PilotJournal, fail, fill_inventory
 from .interaction_audit import AuditJournal
 from .isolation import AppPaths, load_demo_credentials
 from .journal import WriterBusy, _WriterLease
+from . import learning_inventory_proof as inventory_proof
 from .market_data import DemoMarketClient
 from .pilot_research import learning_handoff, reference_replay
 from .pilot_service import LiveGateway, PilotService, pilot_sleep_seconds, write_json
@@ -37,7 +38,7 @@ def now_ms():
 
 def policy_source():
     folder = Path(__file__).parent
-    names = ('learning_trading.py','execution_pilot.py','pilot_service.py','pilot_research.py',
+    names = ('learning_trading.py','learning_inventory_proof.py','execution_pilot.py','pilot_service.py','pilot_research.py',
              'adapter.py','usdt_scope.py','order_validation.py','private_stream.py')
     return _sha({name: hashlib.sha256((folder/name).read_bytes()).hexdigest() for name in names})
 
@@ -135,7 +136,7 @@ def check_risk(seed, current, marks, peak):
     return equity
 
 
-def make_ticket(legacy, start, balances, history_sha, *, opening_equity=None):
+def make_ticket(legacy, start, balances, history_sha, *, opening_equity=None, inventory=None):
     peak = Decimal(legacy['state']['peak_equity'])
     if opening_equity is not None:
         peak = max(peak, opening_equity)
@@ -143,6 +144,8 @@ def make_ticket(legacy, start, balances, history_sha, *, opening_equity=None):
                   start_ms=start, expires_ms=start + DAY_MS, opening_sha256=legacy['opening_sha256'],
                   opening_balances=balances, legacy_tip=legacy['tip'], history_sha256=history_sha,
                   inherited_attempts=legacy['attempts'], inherited_peak=str(peak))
+    if inventory is not None:
+        ticket['inventory_proof'] = inventory
     return dict(ticket, admission_id=_sha(ticket))
 
 
@@ -267,10 +270,24 @@ class LearningGateway(LiveGateway):
         return ready
 
 
+def needs_inventory_proof(legacy, now, reasons):
+    return (set(reasons) == {'LEGACY_POSITION_SLOT_RESERVED','LEGACY_NOT_RETIRED_FLAT'}
+            and inventory_proof.eligible(legacy, now))
+
+
+def inventory_ticket_applies(ticket, legacy):
+    proof = ticket.get('inventory_proof') or {}
+    return (proof.get('scope') == 'AS_OF_SPOT_INVENTORY' and proof.get('historical_outcome') == 'UNKNOWN'
+            and proof.get('legacy_tip') == legacy['tip'] == ticket['legacy_tip'])
+
+
 def admission_status(paths, legacy, now, operation):
     review = legacy_review(legacy, now)
     ticket = read_ticket(paths)
     reasons = review['blockers']
+    if ticket and needs_inventory_proof(legacy, now, reasons) and inventory_ticket_applies(ticket, legacy):
+        reasons.clear()
+        review['legacy_exposure_basis'] = 'TICKET_REQUIRES_FRESH_SPOT_CHECK'
     if paths.runtime_path('pilot/stop-entries').exists() or paths.runtime_path(FOLDER+'/stop-entries').exists():
         reasons.append('LEARNING_REVOKED')
     if ticket:
@@ -283,6 +300,8 @@ def admission_status(paths, legacy, now, operation):
     elif operation == 'run':
         reasons.append('LEARNING_TICKET_REQUIRED')
     return dict(review, mode='LEARNING_COLLECTION', policy=POLICY,
+                can_attempt_inventory_proof=(operation=='admit' and not ticket
+                                             and needs_inventory_proof(legacy, now, reasons)),
                 admission_id=ticket['admission_id'] if ticket else None,
                 can_register=not reasons and ticket is None and operation=='admit',
                 checked_at_ms=now)
@@ -351,8 +370,24 @@ def account_risk(client, legacy, balances, peak, at):
 
 def register(paths, client, legacy, history):
     review = admission_status(paths,legacy,now_ms(),'admit')
-    if not review['can_register']:
+    proof = None
+    if review['can_attempt_inventory_proof']:
+        balances, at, proof = inventory_proof.prove(paths, client, legacy)
+    elif review['can_register']:
+        balances, at = reconciled_opening(client, legacy)
+    else:
         fail(next(iter(review['blockers']),'LEARNING_ALREADY_REGISTERED'))
+    equity = account_risk(client,legacy,balances,legacy['state']['peak_equity'],at)
+    ticket = make_ticket(legacy,now_ms(),balances,history['history_sha256'],opening_equity=equity,inventory=proof)
+    def registration_only():
+        fail('LEARNING_REGISTRATION_ONLY')
+    with closing(LearningBook(paths,ticket,before_buy=registration_only)):
+        write_json(paths.runtime_path(FOLDER+'/admission-receipt.json'),
+                   dict(admission_id=ticket['admission_id'],start_ms=ticket['start_ms']))
+        return ticket
+
+
+def reconciled_opening(client, legacy):
     start_balances, _ = flat_account(client,legacy['account_identity'])
     fills = []
     for symbol in sorted(legacy['symbols']):
@@ -364,26 +399,22 @@ def register(paths, client, legacy, history):
     if totals(start_balances)!=totals(balances):
         fail('LEARNING_OPENING_CHANGED')
     reconcile_legacy(legacy,fills,totals(balances))
-    equity = account_risk(client,legacy,balances,legacy['state']['peak_equity'],at)
-    ticket = make_ticket(legacy,now_ms(),balances,history['history_sha256'],opening_equity=equity)
-    def registration_only():
-        fail('LEARNING_REGISTRATION_ONLY')
-    with closing(LearningBook(paths,ticket,before_buy=registration_only)):
-        write_json(paths.runtime_path(FOLDER+'/admission-receipt.json'),
-                   dict(admission_id=ticket['admission_id'],start_ms=ticket['start_ms']))
-        return ticket
+    return balances, at
 
 
 def execute(paths, client, legacy, ticket, stack, once):
     def guard():
-        if (legacy_review(legacy,now_ms())['blockers'] or ticket['legacy_tip']!=legacy['tip']
+        reasons = legacy_review(legacy,now_ms())['blockers']
+        current_inventory = needs_inventory_proof(legacy,now_ms(),reasons) and inventory_ticket_applies(ticket,legacy)
+        if ((reasons and not current_inventory) or ticket['legacy_tip']!=legacy['tip']
                 or ticket['source_sha256']!=policy_source() or ticket['policy']!=POLICY
                 or paths.runtime_path('pilot/stop-entries').exists()):
             fail('LEARNING_ENTRY_BLOCKED')
         if not reader.health()['transport_healthy']:
             fail('LEARNING_PRIVATE_STREAM_REQUIRED')
         inventory = service._inventory()
-        balances, at = flat_account(client,ticket['account_identity'])
+        read_current = inventory_proof.confirm_current if current_inventory else flat_account
+        balances, at = read_current(client,ticket['account_identity'])
         if not service._account_agrees({'balances':balances},inventory):
             fail('LEARNING_BALANCE_MISMATCH')
         peak = getattr(book,'shared_peak',Decimal(ticket['inherited_peak']))
@@ -440,7 +471,8 @@ def main(argv=None):
             ticket = read_ticket(paths)
             if operation!='run':
                 report['reference'] = verified_history(paths)
-            if operation=='check' or (report['blockers'] and not (operation=='run' and ticket)):
+            if (operation=='check' or (report['blockers'] and not report['can_attempt_inventory_proof']
+                                      and not (operation=='run' and ticket))):
                 return 2 if report['blockers'] else 0
             if operation=='admit' and ticket:
                 return 0
@@ -450,6 +482,7 @@ def main(argv=None):
                 identity_key=paths.runtime_path('account-identity.key').read_bytes())))
             if operation=='admit':
                 ticket = register(paths,client,legacy,report['reference'])
+                report.update(admission_status(paths,legacy,now_ms(),operation))
                 report.update(admission_id=ticket['admission_id'],registered=True)
             else:
                 client.sync_clock()

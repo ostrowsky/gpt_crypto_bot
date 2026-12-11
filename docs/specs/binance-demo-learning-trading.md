@@ -42,6 +42,34 @@ execution outcomes. A timely fill is not evidence of portfolio alpha.
   objective eligibility and model promotion stay false. Technical qualification
   uses synthetic full-cycle tests before any opt-in Demo rollout.
 
+* LT-06. For the dedicated Spot Demo account, qualify **present inventory**
+  separately from the historical disposition of the October 1000SATSUSDT
+  MARKET BUY. This applies only to the pinned buy-5 client order ID, the
+  original expired pilot in BUY recovery, with one unresolved action and
+  five inherited attempts. The old journal and its 30 USDT reservation remain
+  intact. A different, absent or inconsistent source cannot qualify.
+  Under the shared writer lock require two signed reads of the same account
+  with an explicit zero free and locked 1000SATS balance, no locked assets
+  and empty global open order and list results. Require agreement of all
+  balances, complete per-symbol trade tails from zero, exact known fill
+  identities and amounts with fees, and conservation from the original opening.
+  Use a positive history control from an owned filled order in the original
+  execution window and check that window for the unresolved symbol. Any
+  returned legacy order on this symbol goes to query recovery. Bind timed
+  source references for both account observations, order and fill histories
+  and the unchanged parent tip into the ticket. Historical disposition stays
+  UNKNOWN. Expiry must predate the review by at least a day. No legacy request
+  is replayed. Only this cohort may use the freshly reconciled economic
+  exposure, including carry and prior equity peak, within 32 USDT gross,
+  a single position, existing order size and five prior attempts.
+  Recheck zero legacy inventory, global outstanding orders, account identity
+  and all expected balances immediately before each new BUY. Revalidate the
+  ticket and parent journal at process startup. Disagreement fails closed.
+  This assumes signed Spot account and open-order reads reflect settled
+  exchange state on this exclusively managed account. It establishes an
+  as-of inventory observation, not global history completeness or daily PnL.
+  Existing stop-entries revokes qualification and preserves supervision of exits.
+
 ## Operator interface
 
 From `apps/binance_demo_bot` run the following commands with the app's own
