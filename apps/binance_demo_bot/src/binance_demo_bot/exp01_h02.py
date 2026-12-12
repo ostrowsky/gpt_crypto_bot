@@ -72,7 +72,7 @@ def replay(data, start, minutes, cost, delay=0, barrier=None):
                 unknown=unknown or position is not None, trades=trades, curve=curve)
 
 
-def load_pair(root, index, *, with_volume=False):
+def load_pair(root, index, *, with_volume=False, with_flow=False):
     chunks = []
     for source, folder in (("archive","monthly"), ("daily","daily")):
         path = root / (source+"-index") / index.name
@@ -87,16 +87,19 @@ def load_pair(root, index, *, with_volume=False):
             with zipfile.ZipFile(io.BytesIO(blob)) as archive:
                 lines = archive.read(archive.namelist()[0]).splitlines()
             a = np.loadtxt(io.BytesIO(b"\n".join(dict.fromkeys(lines))), delimiter=",",
-                           usecols=range(9), ndmin=2)
+                           usecols=range(11 if with_flow else 9), ndmin=2)
             unit = np.where(a[:,0] >= 1e15, 1000, 1)
             a[:,0] /= unit
-            t, op, hi, lo, cl, vol, end, quote, count = a.T
+            t, op, hi, lo, cl, vol, end, quote, count = a[:,:9].T
             ok = ((t % STEP == 0) & (end == (t+STEP)*unit-1) & np.isfinite(a).all(axis=1)
                   & (lo > 0) & (lo <= np.minimum(op,cl)) & (hi >= np.maximum(op,cl))
                   & (vol >= 0) & (quote >= 0) & (count >= 0))
-            chunks.append(a[ok][:, [0,1,2,3,4,7]] if with_volume else a[ok,:5])
+            if with_flow:
+                chunks.append(a[ok][:, [0,1,2,3,4,7,10]])
+            else:
+                chunks.append(a[ok][:, [0,1,2,3,4,7]] if with_volume else a[ok,:5])
     if not chunks:
-        return np.empty((0,6 if with_volume else 5))
+        return np.empty((0,7 if with_flow else 6 if with_volume else 5))
     bars = np.concatenate(chunks)
     if np.any(np.diff(bars[:,0]) <= 0):
         raise ValueError(index.name)
