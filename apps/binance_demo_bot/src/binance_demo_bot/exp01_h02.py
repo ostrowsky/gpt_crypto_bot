@@ -72,7 +72,7 @@ def replay(data, start, minutes, cost, delay=0, barrier=None):
                 unknown=unknown or position is not None, trades=trades, curve=curve)
 
 
-def load_pair(root, index):
+def load_pair(root, index, *, with_volume=False):
     chunks = []
     for source, folder in (("archive","monthly"), ("daily","daily")):
         path = root / (source+"-index") / index.name
@@ -94,9 +94,9 @@ def load_pair(root, index):
             ok = ((t % STEP == 0) & (end == (t+STEP)*unit-1) & np.isfinite(a).all(axis=1)
                   & (lo > 0) & (lo <= np.minimum(op,cl)) & (hi >= np.maximum(op,cl))
                   & (vol >= 0) & (quote >= 0) & (count >= 0))
-            chunks.append(a[ok,:5])
+            chunks.append(a[ok][:, [0,1,2,3,4,7]] if with_volume else a[ok,:5])
     if not chunks:
-        return np.empty((0,5))
+        return np.empty((0,6 if with_volume else 5))
     bars = np.concatenate(chunks)
     if np.any(np.diff(bars[:,0]) <= 0):
         raise ValueError(index.name)
