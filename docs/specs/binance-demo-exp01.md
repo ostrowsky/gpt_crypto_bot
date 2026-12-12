@@ -514,3 +514,30 @@ SIMULATION, 4 × 185 × 2 = 1480 эпизодов. Каждая строка р�
 далее exp01_early_replay.run() и early_report.report(). Сохранены
 хеши признаков, решения и журналы в .runtime/exp01-economic/early.
 Сводка summary.csv, сравнения paired.csv, график comparison.png.
+
+### EXP-01-EH · frozen holding-time sweep
+
+Exploratory simulation only. EH1 replay frozen E1–E4 and random on the identical
+185 EXP-01-S origins, unchanged 3h decisions, 5m latency, single slot, drawdown
+gate and 22/44 bp round trips. Holds in minutes 5/15/30/60/120/240/480/1440.
+Require exact 1440 replay equality and audit cash. EH2 separately measure all
+triggered paths from entry open through horizon close, median maximum upside
+and minutes to first peak bar close. EH3 report bounds for first gross touch
+of +0.5/1/2/3% before -0.5%, open gaps first, ambiguous bars count only in
+upper bound. EH4 exclude incomplete paths per horizon with explicit counts.
+Compare net per episode to cash, matched random, original BTC15 and own 24h
+on known pairs. Circular four-start bootstrap 10000 draws seed 27011, Holm
+over 248 one-sided tests. No promotion or independent holdout claim.
+
+EXP-01-EH results (2026-12-13). SIMULATION, first start 2019-11-01,
+last start 2026-11-20 UTC. 185 starts, 11840 strategy replays plus
+2960 random controls. All 24h records reproduced. None of 32 means
+positive at either cost. Best at 22 bp E1 480m, mean -0.00623 USDT
+per 14 days on 100, median -0.38053, 73/182 profitable, 3 unknown.
+All 182 complete episodes blocked further entries on risk, without
+forced liquidation. No Holm significance vs cash, random or 24h.
+44 significant contrasts only vs BTC15. Reject deployment. TH-11
+general profile FAIL (canonical replay hash mismatch).
+Reproduce with same paths as EXP-01-E via exp01_holds.run() then
+exp01_holds.report(). Files under early/holds include summary.csv,
+paired.csv, paths.csv, comparison.png and per-origin journals.
