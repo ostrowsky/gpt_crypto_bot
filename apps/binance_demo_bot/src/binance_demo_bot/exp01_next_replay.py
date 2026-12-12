@@ -47,7 +47,7 @@ def quote(sid,t):
     return None if row is None else (float(row[0]),float(row[3]))
 
 
-def protected(ids,start,params,adverse,cost,paths=None,early=False):
+def protected(ids,start,params,adverse,cost,paths=None,early=False,hold_bars=288):
     end = 3*(start+len(ids))
     cash = peak = 100.
     curve = np.full(len(ids)//96,100.)
@@ -90,7 +90,7 @@ def protected(ids,start,params,adverse,cost,paths=None,early=False):
             continue
         fee = qty*op*cost/20000
         cash -= qty*op+fee
-        for j in range(entry,entry+288):
+        for j in range(entry,entry+hold_bars):
             row = bar(sid,j) if j<end else None
             if row is None:
                 unknown = j
@@ -98,7 +98,7 @@ def protected(ids,start,params,adverse,cost,paths=None,early=False):
             price = exit_price(*row[:3],op-sl,op+tp,adverse)
             if shorten and j==entry+49:
                 price = row[0]
-            if price is None and j==entry+287:
+            if price is None and j==entry+hold_bars-1:
                 price = row[3]
             value = cash+qty*row[3]
             if price is not None:
