@@ -674,3 +674,43 @@ RED H11–14 отсутствовал exp02_h11_h14. GREEN 117 тестов.
 .\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module=None,argv=['test','discover','-s','apps/binance_demo_bot/research_tests'])"
 Воспроизведение после H05–H10, runtime validation09
 $env:OPENBLAS_NUM_THREADS='1';$env:OMP_NUM_THREADS='1';.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];import exp02_h11_h14 as e;e.prepare(0,1);e.features();e.timing(0,1);e.paired_report('timing',[f'time-{p}-{d}' for p,d in e.GRID]);e.costs();e.paired_report('costs',[f'cost-{c}' for c in e.COSTS]);e.randomize(0,1);e.permutation_report();e.stress();e.paired_report('exclusions',sorted({f.stem.rsplit('-',1)[0] for f in e.ROOT.glob('exclude-*.gz')}));e.seal()"
+
+## EXP-02.H15–H17 • протокол до расчёта 14.12.2026
+
+Независимые изменения H09 в исходном расписании 0/5/22. 185 тех
+же стартов, те же fixed, carry и строгие окна с идентичной паузой.
+Общее ограничение до 45 USDT номинала, денежный резерв на заявку
+0,10, капитал 100, стоп 8%, 48ч, дневная защита 3% по общей equity.
+Сверить контроль H09 с журналами H05–10 до исполнений. Не менять
+выборку сигналов, выходы, фильтры и прогрев H04.
+H15. Непрерывная ставка clip(7,5 + 15 × p/частота,15,45), до модели 30.
+H16. Ставку H09 умножить на 0,05/прогноз суточной волатильности
+и ограничить 15–45. Прогноз — корень из экспоненциально взвешенной
+средней последних семи суточных реализованных дисперсий по закрытым
+свечам, вес 0,8 в степени возраста в днях, минимум 5, иначе ставка H09.
+До H04 30. Это прокси риска, не калиброванный интервал.
+H17. До двух разных позиций по половине ставки H09 на каждую, без
+долга, максимум 45 суммарно. Резервировать весь номинал открытых
+заявок до полного выхода, повторный символ запрещён. На каждом решении
+учитывать только завершённые сделки и уже известные оценки позиций.
+При пробеле остановить строгую оценку без последующих входов.
+Сохранять net в сутки, дневную просадку, оборот, результаты по годам
+и maxT для трёх приращений к H09 по протоколу H01–04 на полных путях,
+отдельно строгие блоки. Множественный выбор по прошлым сериям не
+учтён. SIMULATION, без смены допуска и Forward.
+
+### Итог H15–H17 от 14.12.2026
+
+Сверен весь контроль H09, проверены 11 SHA256. За 2590 дней
+с переносом net и просадка H09 +158,01/22,91%, H15 +157,09/22,25%,
+H16 +94,30/17,81%, H17 +81,98/14,41%. В 2025 соответственно +1,73,
+−1,51, +2,21 и −12,30. На 177/185 полных общих стартах разность
+с H09 −0,029/−0,252/−0,300 за 14 дней, maxT 0,943/0,995/0,996
+при средней длине 4. На carry maxT 0,839/0,999/0,999. Улучшения
+дневного PnL не подтверждены. Реальная торговля и Forward без изменений.
+Полный Truth Harness FAIL TH-11 прежнего портфельного артефакта.
+RED H15–H17 отсутствовал exp02_h15_h17, GREEN 120 тестов.
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp02_h15_h17')"
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module=None,argv=['test','discover','-s','apps/binance_demo_bot/research_tests'])"
+После H11–14, файлы в .runtime/exp02/sizing
+$env:OPENBLAS_NUM_THREADS='1';$env:OMP_NUM_THREADS='1';.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];import exp02_h15_h17 as e;e.run();e.report()"
