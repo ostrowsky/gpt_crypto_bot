@@ -746,3 +746,13 @@ Full TH-11 FAIL (portfolio hash). RED missing modules then GREEN via
 Reproduce historical after E4B via exp01_robust.train(), run(22), run(44),
 report(). Files in early/robust. exp01_forward.run() is a separate
 finite public GET process, refusing to overwrite an existing status.
+
+### EXP-01 audit export 2026-12-13
+
+V1 standalone offline reviewer checks relative paths and SHA-256 before
+parsing. V2 recompute final E4C 185-window metrics from original journals,
+reject overlapping trades, bad sizing, mismatched frozen signals, fees,
+balances, unknown-as-zero. V3 reconcile daily equity, drawdowns, strict
+prefix before first missing bar and alternate paths with published CSVs.
+No keys, signed calls, trading, or production changes. Integrity does not
+certify original feed provenance, execution or out-of-sample performance.
