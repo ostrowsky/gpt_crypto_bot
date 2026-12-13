@@ -60,8 +60,8 @@ def simulate(ids,shift,delay,lookup,carry,origin=START,initial=100.):
         return done.value
 
 
-def portfolio(ids,shift,delay,carry,origin=START,initial=100.):
-    length = len(ids)*36
+def portfolio(ids,shift,delay,carry,origin=START,initial=100.,step=36):
+    length = len(ids)*step
     gate = ex.Gate("day3",initial)
     equity = np.empty(length)
     orders = []
@@ -69,9 +69,9 @@ def portfolio(ids,shift,delay,carry,origin=START,initial=100.):
     cash = initial
     unknown = None
     for j in np.flatnonzero(ids>=0).tolist():
-        decision = j*36+shift
+        decision = j*step+shift
         t = decision+delay
-        if decision<busy or (not carry and j%112>=96) or not allowed(t,length):
+        if decision<busy or (not carry and decision%4032>=3456) or not allowed(t,length):
             continue
         equity[busy:decision] = cash
         gate.advance(origin+last,equity[last:decision])
