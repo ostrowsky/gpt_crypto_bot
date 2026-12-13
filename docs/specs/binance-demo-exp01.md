@@ -564,3 +564,26 @@ TH-11 remains FAIL. Reproduce via exp01_fixed.run() then report()
 using EH paths. Journals and CSVs in early/fixed. EF1-EF4 RED before
 implementation (missing exp01_fixed), GREEN after. Command from root:
 .\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_fixed')"
+
+### EXP-01-ET · trailing exits, SIMULATION only
+
+ET1 EH/EF frozen 185 origins, E1–E4 plus random, all eight deadlines,
+22/44 bp. No profit cap. Trail from entry by 50 to 500 bp step 50.
+Primary mode 1 raises the stop using completed five-minute highs starting
+next bar, never lowers it. ET2 gap below active stop fills at open.
+ET3 sensitivity modes 2 and 3 follow open-low-high-close and open-high-low-close
+respectively with immediate ratchets. These are scenarios, not bounds.
+ET4 retain EF cash audit, missingness, gate and time exits. Verify EH
+unprotected 24h trades. Pair primary with cash, EH same horizon and matched
+random. Holm over 1920 contrasts, 50000 four-start circular draws seed 27011.
+No independent holdout or policy change.
+
+ET results 2026-12-13. 185 EH starts, 444000 simulations including controls.
+At 22 bp 7/320 positive primary means, all E4. E4 480m 500bp +0.167705
+USDT per 14 days, 79/183 positive, 2 incomplete. Removing best three
+gives -0.01552. Modes 2/3 +0.18471/-0.02512. Primary at 44bp -0.02863.
+No Holm significance across 1920 comparisons. No deployment. Full TH-11
+FAIL (portfolio hash). Reproduce via exp01_fixed.run(trailing=True) then
+exp01_fixed.report(trailing=True), outputs early/trail. ET1-ET4 RED missing
+trail before implementation, then GREEN using
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_trail')"

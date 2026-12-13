@@ -10,7 +10,27 @@ RESULT = OUT/"fixed"
 TARGETS = (50,100,200,300)
 
 
-def replay(ids, origin, minutes, cost, target, adverse, fetch):
+def trail(row, high, bps, mode):
+    op,hi,lo,cl = row
+    factor = 1-bps/10000
+    stop = high*factor
+    if op<=stop:
+        return op
+    if mode==1:
+        return stop if lo<=stop else None
+    if mode==2:
+        first = max(high,op)*factor
+        if lo<=first:
+            return first
+        raised = max(high,hi)*factor
+        return raised if cl<=raised else None
+    if mode==3:
+        raised = max(high,hi)*factor
+        return raised if lo<=raised else None
+    raise ValueError(mode)
+
+
+def replay(ids, origin, minutes, cost, target, adverse, fetch, trailing=False):
     cash = peak = 100.
     busy = missing = 0
     stopped = False
@@ -41,11 +61,13 @@ def replay(ids, origin, minutes, cost, target, adverse, fetch):
                 unknown = t
                 break
             price = None
-            if target:
+            if trailing:
+                price = trail(row,high,target,adverse)
+            elif target:
                 price = exit_price(*row[:3],op*.995,op*(1+target/10000),adverse)
             value = cash+qty*row[3]
             if price is not None or t==end-1:
-                reasons.append("time" if price is None else "stop" if price<op else "tp")
+                reasons.append("time" if price is None else "stop" if trailing or price<op else "tp")
                 price = row[3] if price is None else price
                 busy = t+1
                 cash = (cash+qty*price)-fee
@@ -63,8 +85,9 @@ def replay(ids, origin, minutes, cost, target, adverse, fetch):
     return r
 
 
-def run(worker=0,total=1):
-    RESULT.mkdir(exist_ok=True)
+def run(worker=0,total=1,trailing=False):
+    folder = OUT/"trail" if trailing else RESULT
+    folder.mkdir(exist_ok=True)
     groups = load()
     random = np.concatenate([g[1][:,4] for g in groups])
     for i in range(worker,185,total):
@@ -92,28 +115,31 @@ def run(worker=0,total=1):
                 old = base["records"][f"{name}/{c}/1440"]
                 assert all(check[k]==old[k] for k in ("trades","unknown","missing","stopped"))
                 for h in H:
-                    for target in TARGETS:
-                        for adverse in (True,False):
+                    for target in (range(50,501,50) if trailing else TARGETS):
+                        for adverse in ((1,2,3) if trailing else (True,False)):
                             key = f"{name}/{c}/{h}/{target}/{int(adverse)}"
-                            records[key] = replay(ids,origin,h,c,target,adverse,fetch)
-        tmp = RESULT/f"{i:03}.tmp"
+                            records[key] = replay(ids,origin,h,c,target,adverse,fetch,trailing)
+        tmp = folder/f"{i:03}.tmp"
         tmp.write_text(json.dumps(dict(origin=origin,records=records),allow_nan=False))
-        tmp.replace(RESULT/filename)
+        tmp.replace(folder/filename)
         fetch.cache_clear()
         if i%20==worker:
             print(i,flush=True)
 
 
-def report():
+def report(trailing=False):
+    folder = OUT/"trail" if trailing else RESULT
+    param = "trail_bps" if trailing else "target_bps"
+    scenario = "mode" if trailing else "adverse"
     import csv
     from collections import defaultdict, Counter
     nets, baseline = defaultdict(list), defaultdict(list)
     stats = defaultdict(Counter)
     for i in range(185):
         file = f"{i:03}.json"
-        ep = json.loads((RESULT/file).read_text())
+        ep = json.loads((folder/file).read_text())
         ref = json.loads((DEST/file).read_text())
-        assert ep["origin"]==ref["origin"] and len(ep["records"])==640
+        assert ep["origin"]==ref["origin"] and len(ep["records"])==(2400 if trailing else 640)
         for key,r in ref["records"].items():
             baseline[key].append(r["net"])
         for key,r in ep["records"].items():
@@ -142,24 +168,29 @@ def report():
             for label,base in controls.items():
                 labels.append([name,c,h,t,label])
                 diffs.append(x-np.array(base,float))
-    assert len(diffs)==768
-    with (RESULT/"summary.csv").open("w",newline="") as stream:
+    assert len(diffs)==(1920 if trailing else 768)
+    with (folder/"summary.csv").open("w",newline="") as stream:
         w = csv.writer(stream)
-        w.writerow("name cost minutes target_bps adverse known unknown wins mean median worst best trades tp stop time stopped missing mean_pre_exit_peak_pct".split())
+        w.writerow(f"name cost minutes {param} {scenario} known unknown wins mean median worst best trades tp stop time stopped missing mean_pre_exit_peak_pct".split())
         w.writerows(rows)
-    starts = np.random.default_rng(27011).integers(185,size=(10000,47))
-    draws = ((starts[:,:,None]+np.arange(4))%185).reshape(10000,-1)[:,:185]
+    n = 50000 if trailing else 10000
+    starts = np.random.default_rng(27011).integers(185,size=(n,47))
+    draws = ((starts[:,:,None]+np.arange(4))%185).reshape(n,-1)[:,:185]
     counts = np.array([np.bincount(row,minlength=185) for row in draws],float)
     a = np.array(diffs).T
-    boot = (counts@np.nan_to_num(a))/(counts@np.isfinite(a).astype(float))
     means = np.nanmean(a,axis=0)
-    lo,hi = np.percentile(boot,[2.5,97.5],axis=0)
-    p = (1+(boot-means>=means-1e-14).sum(axis=0))/10001
+    lo,hi,p = np.empty((3,len(means)))
+    for j in range(0,len(means),64):
+        span = slice(j,j+64)
+        block = a[:,span]
+        boot = (counts@np.nan_to_num(block))/(counts@np.isfinite(block).astype(float))
+        lo[span],hi[span] = np.percentile(boot,[2.5,97.5],axis=0)
+        p[span] = (1+(boot-means[span]>=means[span]-1e-14).sum(axis=0))/(n+1)
     order = np.argsort(p)
     adj = np.empty_like(p)
     adj[order] = np.minimum(1,np.maximum.accumulate(p[order]*np.arange(len(p),0,-1)))
-    with (RESULT/"paired.csv").open("w",newline="") as stream:
+    with (folder/"paired.csv").open("w",newline="") as stream:
         w = csv.writer(stream)
-        w.writerow("name cost minutes target_bps ref pairs delta lo hi p holm".split())
+        w.writerow(f"name cost minutes {param} ref pairs delta lo hi p holm".split())
         for i,label in enumerate(labels):
             w.writerow(label+[np.isfinite(a[:,i]).sum(),means[i],lo[i],hi[i],p[i],adj[i]])
