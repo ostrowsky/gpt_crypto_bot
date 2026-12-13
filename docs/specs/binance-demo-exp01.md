@@ -656,3 +656,30 @@ then GREEN via
 .\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_seven')"
 Reproduce using EH import paths via exp01_seven.prepare(0,1), stages(),
 learn(), report(), rolling(). CSVs and journals under early/seven.
+
+### EXP-01-E4R · recovery policy SIMULATION
+
+185 E4S windows, same 96 decisions, 48h 8% trail, 100 initial, 30 cap.
+R1 prior 1 USDT peak drawdown gate vs 6/12/24/48h from first breach,
+reset high water on expiry to last mark. R2 reset UTC midnight instead.
+R3 UTC reset with 1/2/3/5/10% of day opening equity. R4 risk-based
+size min(30,1% equity / 8%) and volatility overlay scaling 30 inversely
+with prior hourly BTC SD above 1%, skip below 5. R5 frozen S5 CatBoost
+vs 60 depth-4 LightGBM and XGBoost regressors, same labels, cutoffs and
+cost threshold. R6 two 15 slots CatBoost. R4–6 use UTC 1%. R7 carry
+equity, gate state and peak through blocks, compare daily PnL, drawdown
+and recovery. Strict replay ends on unresolved bar. Separate sensitivity
+holds stale mark during gap and liquidates at first observed open, flag
+affected trades. No invented fills if no reopening. Preserve unknowns.
+Compare on paired complete windows at 22 and 44 bp. No deployment.
+R7b search reopening through block end even beyond cached trade. Separate loss scenario marks unresolved holding to zero at block end after stale carry. No recovery assigned.
+
+E4R results 2026-12-13. All 185 references matched, active strict
+continuous paths incomplete. Loss scenario 2590 days UTC, 100 initial.
+Day5 and day10 equity identical, +117.06 / +17.80 at 22/44bp, 13 gaps
+including one write-off. LightGBM +50.91 / +43.76, 6/7 gap exits.
+No production conclusion. General TH-11 FAIL (portfolio hash).
+Use E4S paths and risk/deps LightGBM 4.6.0 XGBoost 2.1.4. Run
+exp01_risk.train(), run(), report() for early/risk CSVs and journals.
+RED missing module and extend_gap, then GREEN using
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_risk')"
