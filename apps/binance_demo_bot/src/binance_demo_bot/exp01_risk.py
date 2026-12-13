@@ -104,7 +104,7 @@ def train():
                 pool.append(np.r_[x[j],price/a[j,0,0]-1])
 
 
-def run_block(pack,policy,c,gate,cash,reopen=False):
+def run_block(pack,policy,c,gate,cash,reopen=False,budgets=None):
     origin,ids,a,x,scores = pack
     eq = np.full(4032,float(cash))
     deals,active = [],{}
@@ -125,7 +125,7 @@ def run_block(pack,policy,c,gate,cash,reopen=False):
         if not np.isfinite(op):
             missing += 1
             continue
-        budget = size(policy,eq[t-1],x[j,1])
+        budget = size(policy,eq[t-1],x[j,1]) if budgets is None else float(budgets[j])
         qty = int(budget/op*1e12)/1e12
         debit = qty*op
         fee = debit*c/20000

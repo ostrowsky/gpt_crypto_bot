@@ -683,3 +683,32 @@ Use E4S paths and risk/deps LightGBM 4.6.0 XGBoost 2.1.4. Run
 exp01_risk.train(), run(), report() for early/risk CSVs and journals.
 RED missing module and extend_gap, then GREEN using
 .\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_risk')"
+
+### EXP-01-E4B · seven boosting tests (offline simulation)
+
+Reuse E4R inputs, 185 origins, 22/44bp, 48h 8% trail, UTC daily
+peak-to-equity entry halt. B1 LightGBM then B2 CatBoost/XGBoost and
+B3 equal mean predictions at 3/5/10%. B4 at 5% add 0/25/50/100/200bp
+required edge after costs. Also select by prior paired complete episode
+mean after 20 trained starts, ties favor lower threshold. B5 size by
+ensemble net forecast 10/20/30 USDT at 0/50/100bp, capped 30.
+B6 LightGBM same training schedule predicts net return less 0.25 or
+0.5 times maximum peak-to-trough drawdown in entry units through exit
+using completed closes and exit fill. Constant cost subtracted from
+predictions, equivalent to centering labels. Trade positive utility.
+Keep unfiltered 30 during warmup. Use same-day-limit no-filter controls.
+B7 fresh capital from Jan 1 2022 and 2024, prior fit history retained,
+no earlier positions. Report all variants to avoid cherry-picking.
+Strict incomplete, reopening and loss sensitivity separate. Primary
+comparisons paired on complete 14-day starts, nominal circular bootstrap
+4-start blocks seed 27011, exploratory only. No change to trading.
+
+E4B 2026-12-13. 23 variants, both costs, 185 origins. Edge25 +150.345
+USDT in full loss scenario (8 reopenings), +48.699 at 44bp. Mean3
++103.186 / +51.459 since 2022 and +51.422 / +26.839 since 2024 in
+strict simulation. Mean3 paired delta +0.2362 vs plain3 on 172 starts,
+nominal CI [-0.4849,0.9440]. No promotion. TH-11 general FAIL.
+Reproduce after E4R via exp01_boost.train(), run(22), run(44), report().
+Outputs early/boost; warmup uses no filter. RED missing exp01_boost
+then GREEN via
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_boost')"
