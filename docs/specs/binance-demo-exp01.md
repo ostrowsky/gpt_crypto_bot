@@ -587,3 +587,34 @@ FAIL (portfolio hash). Reproduce via exp01_fixed.run(trailing=True) then
 exp01_fixed.report(trailing=True), outputs early/trail. ET1-ET4 RED missing
 trail before implementation, then GREEN using
 .\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_trail')"
+
+### EXP-01-E4X · ordered exit experiments (exploratory only)
+
+X0 retain 185 ET starts, common first 96 decisions (12 days) and reserve
+48h. Same 5m delay, single slot, risk gate, 22/44 bp, gap at open,
+prior completed highs only. Check original 104-decision 8h 5% ET.
+Hours 6/8/10/12/16/24/36/48. Isolate each variant from base 5% trail.
+X1 distances 3 through 15% by 1. X2 activate after 1–5% by 1,
+no stop until activation. X3 prior 12-bar mean true range as fraction
+of previous close times 5/10/15, clipped 1–15%, ratchet only, fallback
+5% until ready. X4 raise floor to cost-inclusive break-even after
+1–5% by 1. X5 exit on negative hourly return of frozen leader, skip
+unavailable observations. X6 ridge predicts next hourly return using
+hourly momentum, drawdown, cumulative return and range. Standardize
+on prior complete episodes only, ridge penalty 100, minimum 1000
+observations, otherwise retain base. X5/6 decide hourly, execute
+one full bar later at open. Score net on matched starts vs cash,
+time exit and base (omit self), 1328 one-sided comparisons, Holm,
+50000 circular 4-start draws. No deployment or independent test claim.
+
+E4X results 2026-12-13. All 185 ET origins verified, 181 with fitted
+models. 224 settings per cost plus time controls. X1 8% 48h leads:
++0.316918 USDT per 14 days, 86/180 positive, 5 unknown. Stress +0.243218.
+Unadjusted 95% interval [-0.0400,0.7182]. 2021 starts contribute about
+40.5 of 57.0 USDT across reset episodes. All Holm comparisons inconclusive.
+Best X2..X6 means +0.15955, +0.00071, +0.17791, -0.27028, -0.23800.
+X6 is a return proxy, not trained directly on account PnL. Full TH-11
+FAIL (portfolio hash). Research only. Reproduce using EH paths with
+exp01_e4.prepare(0,1), models(), run(0,1), report(). Journals and CSVs
+in early/extended. RED missing exp01_e4 then GREEN via
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_e4')"
