@@ -172,7 +172,7 @@ def delay(mode):
     return 3 if mode=="E" else 1
 
 
-def trade(a,mode,reopen=False):
+def trade(a,mode,reopen=False,*,stake=30.,trail=.08,extend=False,switch_at=None,events=None):
     # Signed base quantity, fee, and quote turnover for each completed fill.
     capped = mode in ("C","E","F")
     impact = .001 if mode=="F" else 0.
@@ -182,6 +182,7 @@ def trade(a,mode,reopen=False):
     waiting = True
     gaps = 0
     done = False
+    deadline = 576
     for t,(op,hi,lo,cl,v,q,n) in enumerate(a):
         if not np.isfinite(op):
             gaps += 1
@@ -194,12 +195,22 @@ def trade(a,mode,reopen=False):
             marks.append(cash+qty*last)
             continue
         liquid = n>0 and v>0 and q>0
-        if t>=3 or spent>=30-1e-9:
+        if t>=3 or spent>=stake-1e-9:
             waiting = False
         if not waiting and not qty:
             done = True
             break
-        if t>=576:
+        if t==deadline and extend and t==576 and not selling and qty and a[t-1,3]*qty>=1.10*spent:
+            deadline = 864
+            if events is not None:
+                events["extended"] = True
+        if (switch_at is not None and not selling and qty and t<deadline
+                and (switch_at(t) if callable(switch_at) else t==switch_at)):
+            selling = True
+            if events is not None:
+                events["changed"] = True
+                events["switch"] = t
+        if t>=deadline:
             selling = True
         if liquid:
             last = cl
@@ -214,7 +225,7 @@ def trade(a,mode,reopen=False):
                 cash += price*amount-fee
             elif waiting:
                 price *= 1+impact
-                amount = min((30-spent)/price,cap)
+                amount = min((stake-spent)/price,cap)
                 fee = price*amount*.0011
                 fills.append([t,float(price),float(amount),float(fee),float(q)])
                 if not qty:
@@ -223,7 +234,7 @@ def trade(a,mode,reopen=False):
                 spent += price*amount
                 cash -= price*amount+fee
             if qty and not selling and t>fills[0][0]:
-                if lo<=high*.92:
+                if lo<=high*(1-trail):
                     selling = True
                 high = max(high,hi)
         marks.append(float(cash+qty*last))
@@ -231,7 +242,7 @@ def trade(a,mode,reopen=False):
             done = True
             break
     if done:
-        assert abs(sum(f[2] for f in fills))<1e-8 and spent<=30.000001
+        assert abs(sum(f[2] for f in fills))<1e-8 and spent<=stake+.000001
         assert abs(cash+sum(p*z+fee for _,p,z,fee,_ in fills))<1e-7
     return dict(net=float(cash) if done else None,bought=float(spent),fills=fills,
                 marks=marks,gaps=gaps)
