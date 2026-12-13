@@ -237,7 +237,7 @@ def trade(a,mode,reopen=False):
                 marks=marks,gaps=gaps)
 
 
-def policy(name,origin,ids,mask,lookup,initial,skip,mode="B"):
+def policy(name,origin,ids,mask,lookup,initial,skip,mode="B",minimum=30.1):
     gate = Gate("day3",initial)
     equity = np.full(4032,float(initial))
     last = busy = 0
@@ -249,7 +249,7 @@ def policy(name,origin,ids,mask,lookup,initial,skip,mode="B"):
             continue
         gate.advance(origin*3+last,equity[last:decision])
         last = decision
-        if gate.blocked or equity[max(0,decision-1)]<30.1:
+        if gate.blocked or equity[max(0,decision-1)]<minimum:
             continue
         t = decision+delay(mode)
         result = lookup(j)
