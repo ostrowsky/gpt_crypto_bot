@@ -541,3 +541,26 @@ general profile FAIL (canonical replay hash mismatch).
 Reproduce with same paths as EXP-01-E via exp01_holds.run() then
 exp01_holds.report(). Files under early/holds include summary.csv,
 paired.csv, paths.csv, comparison.png and per-origin journals.
+
+### EXP-01-EF · fixed exits, exploratory SIMULATION
+
+EF1 keep EH starts, signals, slot, delay, sizing, costs, risk gate and all
+eight time limits. Verify unprotected 24h trades vs EH. Gross stop 0.5%
+and targets 0.5/1/2/3%. EF2 opening gaps fill at open, otherwise stop
+first on double touches, repeat target first for sensitivity. EF3 missing
+held bar invalidates episode, no backfill. EF4 audit cash and overlap.
+Compare stop-first net to cash, EH same duration and random with identical
+exits on complete pairs. EH bootstrap, Holm across 768 tests. Record
+positive excursion only through completed pre-exit candles, exclude
+exit candle due to ambiguous intrabar order. No deployment.
+
+EF results 2026-12-13, same 185 EH dates. Unprotected 24h journals
+matched. Zero positive means among 128 settings under either bar order
+at either cost. Best adverse 22 bp E3 24h +3%: -0.28437 USDT per
+14 days, 49/182 profitable, 3 incomplete, 191 targets/944 stops/215
+timeouts. Versus time-only -0.20881 on 181 pairs. Minimum Holm p
+0.07679 (10000 draws limit resolution). Reject deployment. General
+TH-11 remains FAIL. Reproduce via exp01_fixed.run() then report()
+using EH paths. Journals and CSVs in early/fixed. EF1-EF4 RED before
+implementation (missing exp01_fixed), GREEN after. Command from root:
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_fixed')"
