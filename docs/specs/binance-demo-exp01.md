@@ -712,3 +712,37 @@ Reproduce after E4R via exp01_boost.train(), run(22), run(44), report().
 Outputs early/boost; warmup uses no filter. RED missing exp01_boost
 then GREEN via
 .\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_boost')"
+
+### EXP-01-E4C · ensemble robustness and independent shadow
+
+E4B 185 starts, 96 decisions, UTC 3% entry gate, 30 USDT, 22/44bp.
+C1 inverse MAE weights from previous 10 trained blocks, equal fallback.
+C2 require 2 or 3 positive-after-cost votes. C3 require positive mean
+and forecast population SD <=25/50/100bp. C4 4/6/8/10/12% trailing
+stop by 12/24/36/48h. C5 train same three models on past 30/90/180/365/730
+days, refit every 10 starts, completed exits inside window, minimum 50
+labels else expanding fallback. C6 halve allocation at 5/10/15% running
+equity drawdown, recover on rebound. Match base warmup, strict episode
+comparisons, nominal 4-start bootstrap seed 27011, continuous loss and
+strict separately incl 2022/24. No promotion.
+C7 forward-only 14-day paper comparison on public Binance Demo closed
+candles, no signed requests, no account mutation. Freeze prior E4 peers
+and fitted models before first decision. Compare baseline vs selected
+policy, 12 days of three-hour decisions and two days of exits. Freeze
+signal before entry, process 5m stop and gap before next signal. Refuse
+late entries, log errors and incomplete coverage. Never mix with actual fills.
+C7a use Demo USDT pairs with frozen peer data ending 2026-12-11 UTC, 288 contiguous 5m rows per decision, exclude open bars, settle virtual stops from prior high only. Fail closed on missing held bars. Status includes data coverage. Lock policies before start.
+
+E4C 2026-12-13. 34 variants incl base. Reconciled previous base on
+all 185 dates and three continuous paths. SD50 +140.43 vs base +127.40
+full 22bp loss scenario, paired mean delta -0.02093 on 177 complete
+starts. From 2024 strict SD100 +52.93, base +51.42. C6 uses current
+block intraday peak and previous block daily peaks. No promotion.
+Forward shadow compares base, SD50 and SD100, public Demo paper only.
+First independent decision scheduled 2026-12-13 12 UTC, end Dec 27 12 UTC.
+Full TH-11 FAIL (portfolio hash). RED missing modules then GREEN via
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_robust')"
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_forward')"
+Reproduce historical after E4B via exp01_robust.train(), run(22), run(44),
+report(). Files in early/robust. exp01_forward.run() is a separate
+finite public GET process, refusing to overwrite an existing status.

@@ -56,8 +56,8 @@ def admit(score,cost):
     return score>cost/10000
 
 
-def path_exit(a,reopen):
-    t,p = exit_at(a[:576],8)
+def path_exit(a,reopen,hours=48,trail=8):
+    t,p = exit_at(a[:hours*12],trail)
     if np.isfinite(p) or not reopen:
         return t,p,False
     later = np.flatnonzero(np.isfinite(a[t:,0]))
@@ -104,7 +104,7 @@ def train():
                 pool.append(np.r_[x[j],price/a[j,0,0]-1])
 
 
-def run_block(pack,policy,c,gate,cash,reopen=False,budgets=None):
+def run_block(pack,policy,c,gate,cash,reopen=False,budgets=None,hours=48,trail=8,scale=None):
     origin,ids,a,x,scores = pack
     eq = np.full(4032,float(cash))
     deals,active = [],{}
@@ -126,13 +126,15 @@ def run_block(pack,policy,c,gate,cash,reopen=False,budgets=None):
             missing += 1
             continue
         budget = size(policy,eq[t-1],x[j,1]) if budgets is None else float(budgets[j])
+        if scale is not None:
+            budget = scale(eq[t-1],max(cash,eq[:t].max()))
         qty = int(budget/op*1e12)/1e12
         debit = qty*op
         fee = debit*c/20000
         available = cash+sum(d[-1] for d in deals if d[2]<=t)-sum(v[1] for v in active.values())
         if debit<5 or available<debit+fee:
             continue
-        u,p,gap = path_exit(a[j],reopen)
+        u,p,gap = path_exit(a[j],reopen,hours,trail)
         if reopen and not np.isfinite(p):
             from exp01_next_replay import bar
             later = extend_gap(a[j],4032-t,lambda n: bar(int(sid),origin*3+t+n),
