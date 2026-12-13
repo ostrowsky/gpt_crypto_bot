@@ -756,3 +756,7 @@ balances, unknown-as-zero. V3 reconcile daily equity, drawdowns, strict
 prefix before first missing bar and alternate paths with published CSVs.
 No keys, signed calls, trading, or production changes. Integrity does not
 certify original feed provenance, execution or out-of-sample performance.
+
+## EXP-02
+
+Continuation registered in [EXP-02](binance-demo-exp02.md). Freeze the current Forward run.
