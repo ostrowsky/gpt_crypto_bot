@@ -60,7 +60,7 @@ def simulate(ids,shift,delay,lookup,carry,origin=START,initial=100.):
         return done.value
 
 
-def portfolio(ids,shift,delay,carry,origin=START,initial=100.,step=36):
+def portfolio(ids,shift,delay,carry,origin=START,initial=100.,step=36,minimums=None):
     length = len(ids)*step
     gate = ex.Gate("day3",initial)
     equity = np.empty(length)
@@ -76,7 +76,8 @@ def portfolio(ids,shift,delay,carry,origin=START,initial=100.,step=36):
         equity[busy:decision] = cash
         gate.advance(origin+last,equity[last:decision])
         last = decision
-        if gate.blocked or cash<30.1:
+        minimum = 30.1 if minimums is None else minimums[j]
+        if gate.blocked or cash<minimum:
             continue
         result = yield j
         orders.append(dict(j=j,symbol=ex.SYMBOLS[ids[j]],entry=t,
