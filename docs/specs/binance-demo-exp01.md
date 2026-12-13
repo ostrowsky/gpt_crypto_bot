@@ -618,3 +618,41 @@ FAIL (portfolio hash). Research only. Reproduce using EH paths with
 exp01_e4.prepare(0,1), models(), run(0,1), report(). Journals and CSVs
 in early/extended. RED missing exp01_e4 then GREEN via
 .\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_e4')"
+
+### EXP-01-E4S · seven follow-ups in priority order
+
+Exploratory simulation only. Same 185 frozen starts. S1 first 56 decisions
+for common 7-day reserve, 48/60/72/96/120/168h and trails 8/9/10/11%;
+S2–S7 original 96 decisions, reference 48h 8%, unchanged ET gate, 22/44bp.
+S2 prior BTC 24h return positive vs nonpositive and prior hourly BTC
+volatility (24 hourly returns, high if SD >=1%). S3 exclude starts in 2021,
+also exclude every episode touching that year. S4 2–5 distinct simultaneous
+symbols, split fixed 30 USDT cap equally. S5 CatBoost regression on gross
+48h trailing returns, admit above costs. S6 hourly ridge for remaining
+exit proceeds minus immediate sale at next executable open, exit if negative.
+S5/S6 refit every 10 starts on prior episodes only, base fallback until
+200/1000 samples, respectively. All signals use completed candles, allow
+one bar delay. S7 stitch all 185 blocks without equity resets, preserve
+permanent gate. Also report separate block risk resets with continuous
+cash. Stop at first unresolved holding, never backfill. Daily equity UTC.
+Reconcile base with E4X, exclude unknown pairs, report nominal circular
+four-start bootstrap intervals (10000, seed 27011), no promotion.
+
+S7 extension: start the permanent-gate portfolio on each of 185 dates
+through the common end. Carry peak and capital across blocks. Reuse
+verified first block, recompute until halt or gap. Include S5. Distinguish
+unresolved from terminal inactivity and report entry counts.
+S7 latch: idle blocks cannot clear a previous halt. Reconcile daily totals to rolling start zero.
+
+E4S simulation 2026-12-13. S1 48h 8% remains best +0.3192 on 180
+complete starts. S2 best +0.2975 BTC up. S3 +0.1058 excluding 2021.
+S4 best two slots +0.2801. S5 CatBoost +0.3586 including fallback,
+paired delta +0.0439 CI [-0.2137,0.3162]. S6 +0.0623. S7 permanent
+gate halted 180/185 base launches in their first block, five gaps.
+First launch 1 trade +0.3970 in 2590 days verified against rolling.
+Block reset censored at missing held bar in block 7. Full TH-11 FAIL
+(portfolio hash), no promotion. RED missing module, terminal and latched,
+then GREEN via
+.\pyembed\python.exe -c "import sys,unittest;sys.path[:0]=['apps/binance_demo_bot/research_tests','apps/binance_demo_bot/src/binance_demo_bot'];unittest.main(module='test_exp01_seven')"
+Reproduce using EH import paths via exp01_seven.prepare(0,1), stages(),
+learn(), report(), rolling(). CSVs and journals under early/seven.
