@@ -280,3 +280,4 @@ Demo learning trades: `docs/specs/binance-demo-learning-trading.md` — independ
 EXP-03 selection: [frozen six-phase protocol](specs/binance-demo-exp03.md).
 
 EXP-04 cross-project research inventory: [scope and verification](specs/binance-demo-exp04.md).
+EXP-04.1-R post-review sensitivity checks: [missing outcomes and universe](specs/binance-demo-exp04-review.md).
