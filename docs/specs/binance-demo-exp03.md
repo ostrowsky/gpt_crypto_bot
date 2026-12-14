@@ -94,3 +94,33 @@ paired net in each phase per configuration. Empty blocks are cash.
 Singular or insufficient => UNKNOWN. Diagnostic intervals allowed.
 Keep event arrays, eligibility, selected windows, block results, hashes
 and counts locally. Historical simulation only. S01 forward remains sealed.
+
+## EXP-03.4 / S04 frozen 2026-12-14 before calculation
+
+A. Inherit all S03 events and settings, both liquidity arms, same 185
+starts, six schedules, H=1/3/6/12/24/48/72h and 22/35/44 bp. Pin S03
+arrays 2913ba60a906a3b0fa3d6c605dd87ef2e940130c467fe4b0cb495bb97d26d7e6
+and Clean35 ensemble scores 836134c05d6e27e9aaa9fbe5bffbf70997856ddeac271399bf0d0ef694df0591.
+Use original score, not realized return. For each phase separately take
+last 100 earlier valid S02 signals before liquidity filtering. Exclude
+untrained sentinel 1 from ranks and history. Top 1/5/10/20/50% requires
+score strictly above the kth highest prior value, cash during warmup.
+All = exact S03 reference including warmup. Groups nested, actual shares
+may vary. Apply eligibility before scheduling. No future thresholds.
+
+B. Retain S03 complete-case, market adjustment and absolute profit gates.
+Require >=150 complete blocks, >=100 used tickets and each phase represented.
+19,999 original-axis circular draws, length 4, seed 27011. Two-sided 95%
+Bonferroni across 756 financial endpoints (84 x 9). Rare tail estimates
+are coarse. No ranking on unseen data. Report coverage, six phase means,
+paired control, basket and cash results. Compare groups descriptively
+since sample composition and ticket count change. No promotion.
+
+C. Descriptive first passage for picks on used tickets. Reopen only S03
+hash-verified 5m archives. From delayed open through horizon inclusive
+of last candle, compare high/low against symmetric 1/2/3/5% barriers.
+Count up first, down first, same first bar ambiguous and neither separately.
+Denominator all used tickets, never resolve ties optimistically. Gross
+path statistics only, no exit strategy, no inference or selection by hits.
+Reconcile used paths to S03 endpoint returns. Save arrays, masks, counts
+and SHA in runtime. No forward reads, private endpoints or order changes.
