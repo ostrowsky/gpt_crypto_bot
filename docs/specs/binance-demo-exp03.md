@@ -62,3 +62,35 @@ simultaneous tests including its support and phase rules. Report passive
 basket difference separately. Journal all choices, gaps and SHA in runtime.
 Already explored history, no forward access or trading changes.
 Preserve Unicode symbols in the event journal using explicit UTF-8.
+
+## EXP-03.3 / S03 registered 2026-12-14 before outcome extraction
+
+S03-A. Freeze S02 journal SHA 79abdc4ec11e0b1780e787d29bf323efa73e51294f9621befaee1ab90a062d2b.
+Use only phase, slot and two symbols from its 20296 decisions. All 185 starts,
+6 phases, 30m delay, horizons 1/3/6/12/24/48/72 hours. One slot per phase
+reset each block. Accept earliest eligible decision when flat, including
+decision exactly at previous exit. Require exit within block. Freeze this
+schedule before reading labels, never replace missing outcomes.
+
+S03-B. Compare unfiltered with paired liquid subset. At decision both
+symbols must have 12 consecutive completed 5m candles, every quote volume
+>=1000 USDT (10 USDT <=1% of each bar), trailing hour >=60000 USDT.
+Report marginal pick and control acceptance and joint count. Proxy for
+activity only. No future volume in filter. Joint subset is research only.
+
+S03-C. Verify local archive hashes. For each leg require continuous validated
+5m series for holding window and positive first/last quote volume. Use open
+to final close. Any gap on pick, control, BTC or S01 basket invalidates
+the whole six-phase block. Report missing, scheduled, complete and traded
+counts. S02 fixed nominal economics and three cost replays. Compare to
+concurrent basket on identical tickets. Diagnostic unlevered equal nominal,
+not equal volatility. Control volatility matching inherited from S02.
+
+S03-D. Repeat S02 paired, adjusted and absolute tests on equal-phase block
+means with common S01 moving-block draws and Bonferroni across 126 endpoints
+(7 horizons x 2 subsets x 3 costs x 3 metrics). Require >=150 complete
+blocks, valid regression, all nine lower bounds positive and positive
+paired net in each phase per configuration. Empty blocks are cash.
+Singular or insufficient => UNKNOWN. Diagnostic intervals allowed.
+Keep event arrays, eligibility, selected windows, block results, hashes
+and counts locally. Historical simulation only. S01 forward remains sealed.
