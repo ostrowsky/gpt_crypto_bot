@@ -36,3 +36,29 @@ or account changes even on positive history. Prior exploration uncorrected.
 Post-run diagnostic clarification: below 150 complete blocks retain UNKNOWN
 and report intervals as descriptive only. Enforce the existing final 16-slot
 embargo in the simulator too. The archive excludes its right endpoint.
+
+## EXP-03.2 / S02 frozen before execution 2026-12-14
+
+S02-A. Rebuild S01 event membership and reconcile counts against frozen
+blocks. Audit missing labels by leg. Timing requires 24h continuity even
+for a 3h target. Recover only from all 36 validated local 5m bars with
+positive entry and exit volume. No interpolation, no signal repair.
+Record unresolved causes and original versus recovered complete blocks.
+
+S02-B. Same calendar, phases, delay, embargo, holding time, basket and
+BTC factors as S01. At every sized event draw one uniform control from
+the closest ten nonleveraged non-BTC alternatives by absolute log ratio
+of trailing 240-slot SD (>=160 finite, positive SD, finite current return).
+Exclude pick, stable symbol index ties, seed [27011, phase, slot].
+Freeze before looking at outcomes. No replacement on missing future.
+Any missing leg or empty pool invalidates all six phases for that block.
+
+S02-C. Equal 10 USDT entry nominal per event on 100 USDT reset per
+block, fixed round-trip debit 22/35/44 bp of entry, single sequential
+slot, no compounding. Recompute each path, reject if cash below entry
+plus cost before any bet. Equal modeled turnover, no exchange sizing.
+Primary paired difference against random control. Repeat S01-C nine
+simultaneous tests including its support and phase rules. Report passive
+basket difference separately. Journal all choices, gaps and SHA in runtime.
+Already explored history, no forward access or trading changes.
+Preserve Unicode symbols in the event journal using explicit UTF-8.
