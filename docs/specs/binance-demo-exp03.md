@@ -124,3 +124,71 @@ Denominator all used tickets, never resolve ties optimistically. Gross
 path statistics only, no exit strategy, no inference or selection by hits.
 Reconcile used paths to S03 endpoint returns. Save arrays, masks, counts
 and SHA in runtime. No forward reads, private endpoints or order changes.
+
+## EXP-03.5 / S05 — feasibility only, frozen 2026-12-14
+
+Previous results including the external review were seen. No independent
+historical observations are claimed. No new model, optimization, trading,
+forward data access, threshold tuning or inference from historical winners.
+Never repurpose the S01 prospective reservation. Assess a hypothetical
+12 x 14-day design before spending a fresh holdout. All dates UTC.
+
+### Estimand and population
+
+Use all 185 starts, six correlated schedules jointly as one calendar cluster,
+the existing Clean35 selector (no rank gate), S02 decisions as pinned in
+S03, same S03 arrays SHA as S04. One native E4 interval (3 hours), entry
+after 30 minutes. Exclude untrained score=1 before scheduling. Admit on
+pick liquidity alone, S03 prior hour rule. One ticket per phase at a time,
+earliest eligible, reset at block boundary. No forward replacement. Preserve
+standalone pick results irrespective of control availability.
+
+One endpoint: mean pick minus control simple return per paired ticket in
+bp. Control = expectation of a uniform draw over liquid S01 alternatives
+(ETH/BNB/XRP/LTC/ADA excluding pick), frozen at decision. A fixed survivor
+basket benchmark, not volatility matched, not all Binance. No fallback to
+future survivors. Missing leg => missing pair, no substitution. Show
+coverage, bounds needed for missing pairs to reverse the sign, and
+complete-block sensitivity. Historical descriptive diagnostics only:
+absolute pick bp net at 22/35/44 bp, matching basket and BTC adjustment
+when identifiable, S02 fixed 10 USDT on 100 per phase, full cash paths
+for complete blocks. Costs cancel in paired differences. Report total
+and active blocks separately. No daily PnL or profitability certification.
+
+### P0 / P4 / P5 decision rule
+
+Plan for a 10 bp paired shift (0.01 USDT per ticket, analyst assumption,
+not a break-even cost). One-sided size 5%, target power 80%. Also require
+economic viability separately: gross pick >=54 bp (44 plus 10) as a
+descriptive hurdle. No claim that these cost assumptions are measured fees.
+Before interpreting means, center historical paired differences by their
+ticket-weighted mean. Resample contiguous calendar blocks of aggregate
+sum and count together, preserve zero blocks and all phases. Noncircular
+moving windows of length 4, full history primary; repeat 1,4,8 for full
+and trailing 52 blocks as predeclared sensitivity. No picking best case.
+For 12 blocks use independent 50000 calibration and 50000 evaluation draws
+per scenario, seeds [27011,history length,run length,stage]. Null critical
+value = 95th percentile of centered ratio on calibration draws; estimate
+size, power at +10 and MDE from evaluation (smallest constant shift for
+80% rejection). No-ticket draw never rejects. Report Monte Carlo uncertainty.
+Report approximate required independent 4-block clusters via normal
+approximation to ratio influence sums; do not extrapolate a calendar promise.
+Reject feasibility if any MDE >10, null rejection outside 4–6%, coverage
+<99% of scheduled picks, or causal audit unresolved. Passing only permits
+design of a separate prospective protocol. Otherwise park E4 selection;
+no holdout inspection or new model sweep. Planning is conditional on
+historical observability and stationarity, not proof of zero effect.
+
+### P1 / P2 / P3 audit
+
+Report yearly pick eligibility denominators, original joint attrition,
+matched-random activity context, untrained fraction and trained-only rates.
+Compare 2021 vs 2026 on equal UTC season through last available calendar
+day. Decompose change by shared symbols (midpoint weights and rates) and
+entry/exit contribution without assigning invented rates. Descriptive,
+not causal, does not identify exchange-wide changes. Check score and
+panel SHA against timing manifest 4d9813aa1532e70b353e98b6541c88601715f9bad6040634a905c9d5a99d4311,
+symbol mapping, feature clock/lag alignment, label maturity at refits,
+and actual feed availability limitations. Save decisions, block sums,
+checksums, seeds, source versions, support and verdict for review. Only
+historical local data. Unknown delivery stays unknown.
