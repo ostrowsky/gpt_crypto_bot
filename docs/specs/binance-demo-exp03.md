@@ -192,3 +192,9 @@ symbol mapping, feature clock/lag alignment, label maturity at refits,
 and actual feed availability limitations. Save decisions, block sums,
 checksums, seeds, source versions, support and verdict for review. Only
 historical local data. Unknown delivery stays unknown.
+
+Post-run reproducibility supplement (no endpoint changes): provide a
+standalone NumPy checker for the historical journal, schedule, control
+membership, block sums and calibration/evaluation draws. Verify pinned
+input hashes before deriving the schedule. Run from extracted archive
+with Python 3.11 and NumPy 2.4.4. No trading modules or network required.
