@@ -278,3 +278,5 @@ Continuous Demo read verification: `docs/specs/binance-demo-phase4-baseline-poli
 Demo learning trades: `docs/specs/binance-demo-learning-trading.md` — independently admitted protected samples, legacy exposure reconciliation and cycle-scoped training data.
 
 EXP-03 selection: [frozen six-phase protocol](specs/binance-demo-exp03.md).
+
+EXP-04 cross-project research inventory: [scope and verification](specs/binance-demo-exp04.md).
