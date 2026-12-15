@@ -286,3 +286,4 @@ EXP-F01 market-neutral weakness: [registered research protocol](specs/binance-de
 EXP-F04 attribution: [paired futures leg audit](specs/binance-demo-exp-f04.md).
 Signal progress and agreement: [cross-project Binance Spot audit](specs/signal-overlap-audit.md).
 EXP-F02 funding screen: [short portfolio diagnostic](specs/binance-demo-exp-f02.md).
+P0 futures data audit: [frozen lifecycle and capital replay](specs/binance-demo-exp-p0.md).
