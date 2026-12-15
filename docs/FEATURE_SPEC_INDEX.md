@@ -285,3 +285,4 @@ P3 inter-exchange rejection pilot: [Bybit to Binance](specs/binance-demo-p3.md).
 EXP-F01 market-neutral weakness: [registered research protocol](specs/binance-demo-exp-f01.md).
 EXP-F04 attribution: [paired futures leg audit](specs/binance-demo-exp-f04.md).
 Signal progress and agreement: [cross-project Binance Spot audit](specs/signal-overlap-audit.md).
+EXP-F02 funding screen: [short portfolio diagnostic](specs/binance-demo-exp-f02.md).
