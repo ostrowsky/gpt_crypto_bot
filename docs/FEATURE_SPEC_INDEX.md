@@ -284,3 +284,4 @@ EXP-04.1-R post-review sensitivity checks: [missing outcomes and universe](specs
 P3 inter-exchange rejection pilot: [Bybit to Binance](specs/binance-demo-p3.md).
 EXP-F01 market-neutral weakness: [registered research protocol](specs/binance-demo-exp-f01.md).
 EXP-F04 attribution: [paired futures leg audit](specs/binance-demo-exp-f04.md).
+Signal progress and agreement: [cross-project Binance Spot audit](specs/signal-overlap-audit.md).
