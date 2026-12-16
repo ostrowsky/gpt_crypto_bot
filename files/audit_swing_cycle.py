@@ -68,10 +68,10 @@ def indicators(t, c, h, low):
     return f
 
 
-def load(with_activity=False):
-    tail = OUT / "binance_tail"
+def load(with_activity=False, *, tail=None, end="2026-12-16T12:00"):
+    tail = tail or OUT / "binance_tail"
     receipt = json.loads((tail / "receipt.json").read_bytes())
-    cutoff = ms("2026-12-16T12:00")
+    cutoff = ms(end)
     assert cutoff == receipt["end_ms"]
     syms = sorted(receipt["symbols"])
     assert len(syms) == 105
@@ -183,9 +183,11 @@ def simulate(p, entries, stops, left, right):
     peak, floor, price, sigma = [np.zeros((v, s)) for _ in range(4)]
     free = np.zeros((v, s), int)
     kind = np.array(stops)[:, None]
-    base = np.where(kind == "atr2", 2., 3.)
+    base = np.where((kind == "atr2") | (kind == "fast"), 2., np.where(kind == "patient", 4., 3.))
     tight, wide = kind == "tight", kind == "sigma"
-    lock = kind == "lock"
+    lock = (kind == "lock") | (kind == "fast") | (kind == "patient")
+    min_gain = np.where(kind == "fast", 1.04, np.where(kind == "patient", 1.08, 1.06))
+    retain = np.where(kind == "patient", .85, .9)
     use_lock = lock.any()
 
     def close(mask, at):
@@ -205,8 +207,8 @@ def simulate(p, entries, stops, left, right):
         mult = np.where(tight & (peak >= price*np.exp(2*sigma)), 1.5, base)
         trail = np.where(wide, peak*np.exp(-3*sigma), peak-mult*p["atr"][i])
         if use_lock:
-            armed = lock & (peak >= price*np.maximum(1.06, np.exp(3*sigma)))
-            trail = np.where(armed, np.maximum(trail, price+.9*(peak-price)), trail)
+            armed = lock & (peak >= price*np.maximum(min_gain, np.exp(base*sigma)))
+            trail = np.where(armed, np.maximum(trail, price+retain*(peak-price)), trail)
         floor = np.fmax(floor, trail)
         buy = entries[:, i] & valid & (active < 0) & (i+1 >= free)
         close((active >= 0) & (c < floor), i+1)
