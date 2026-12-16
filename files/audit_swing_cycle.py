@@ -68,7 +68,7 @@ def indicators(t, c, h, low):
     return f
 
 
-def load():
+def load(with_activity=False):
     tail = OUT / "binance_tail"
     receipt = json.loads((tail / "receipt.json").read_bytes())
     cutoff = ms("2026-12-16T12:00")
@@ -80,12 +80,13 @@ def load():
     for s, sym in enumerate(syms):
         path = CACHE / sym / "4h.npz"
         with np.load(path, allow_pickle=False) as z:
-            a = np.column_stack([z[k] for k in ("t", "o", "h", "l", "c")])
+            fields = ("t", "o", "h", "l", "c", "v") if with_activity else ("t", "o", "h", "l", "c")
+            a = np.column_stack([z[k] for k in fields])
             a = a[a[:, 0] + STEP <= int(z["requested_end_ms"])]
         file = tail / (sym + ".json")
         assert digest(file) == receipt["symbols"][sym]["sha256"]
-        b = np.array([row[:5] for row in json.loads(file.read_bytes())
-                      if int(row[6]) < cutoff], float).reshape(-1, 5)
+        b = np.array([row[:len(fields)] for row in json.loads(file.read_bytes())
+                      if int(row[6]) < cutoff], float).reshape(-1, len(fields))
         _, ia, ib = np.intersect1d(a[:, 0], b[:, 0], return_indices=True)
         np.testing.assert_allclose(a[ia], b[ib], rtol=1e-8, atol=1e-12)
         d = np.vstack((a, b[b[:, 0] > a[-1, 0]]))
@@ -99,8 +100,10 @@ def load():
         p["sources"][sym] = dict(first=iso(t[0]), end=iso(t[-1]+STEP), bars=len(t),
                                   gaps=len(chunks)-1, archive=digest(path), tail=digest(file))
         for ids in chunks:
-            _, o, h, low, c = d[ids].T
+            _, o, h, low, c = d[ids, :5].T
             f = indicators(t[ids], c, h, low)
+            if with_activity:
+                f.update(high_bar=h, low_bar=low, volume=d[ids, 5])
             for key, values in dict(f, o=o, c=c).items():
                 if key not in p:
                     p[key] = np.full((len(clock), len(syms)), np.nan)
