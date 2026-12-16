@@ -134,7 +134,7 @@ def exit_plan(p, ticket, end, rule):
     return None, partial
 
 
-def account(p, orders, spans, cost, take):
+def account(p, orders, spans, cost, take, *, sizing=None):
     cash = peak = 10000.
     dd = 0.
     tickets, debits, curve = [], [], []
@@ -154,6 +154,7 @@ def account(p, orders, spans, cost, take):
                     partials += 1
             equity = cash+sum(qty*px[s]*(1-cost) for s, (qty, _, _) in active.items())
             slot = equity/10
+            start_equity = equity
             for s, x, q in orders.get(i, ()) if i < right else ():
                 if s not in cohort:
                     continue
@@ -163,7 +164,8 @@ def account(p, orders, spans, cost, take):
                 if len(active) >= 10 or cash <= 1e-9:
                     missed += 1
                     continue
-                paid = min(slot, cash)
+                budget = slot if sizing is None else start_equity*sizing(i, s, active)
+                paid = min(budget, cash)
                 qty = paid/(px[s]*(1+cost))
                 cash -= paid
                 equity += qty*px[s]*(1-cost)-paid
