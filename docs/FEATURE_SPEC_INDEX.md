@@ -208,6 +208,7 @@ metrics, rejected results and approvals are not renamed as new demo profit evide
 | Confirmed swing exit progression | offline research | `docs/specs/swing-progression.md` | paired exit improvements on frozen buys | no deployment |
 | Opportunity cost of confirmed swing exits | offline research | `docs/specs/swing-opportunity.md` | retained exits and account capacity | no deployment |
 | P6 development with adaptive portfolio size | offline research | `docs/specs/swing-adaptive.md` | signal timing, capacity and cash | no deployment |
+| P6 allocation and independent alerts | offline research | `docs/specs/swing-allocation.md` | rank, cash, partial sales and corrections | no deployment |
 | Early signal and re-entry labeling | shipped notification correctness repair | `docs/specs/early-signal-reentry-labeling.md` | early blocked-alert clarity, same-day re-entry ordinal | notification-only; score floor 34 retained after rejected max-period rescue |
 | Early-signal one-bar persistence replay | maximum-period replay inconclusive; production unchanged | `docs/specs/early-signal-one-bar-persistence-replay.md` | later-BUY conversion, final-top precision, T+10 net, candidate pressure | repair contiguous causal-pair telemetry before rerun; do not promote from 48 aligned cases |
 | High-volume breakout score rescue | maximum-period replay rejected; production unchanged | `docs/specs/closed-bar-discovery-cadence.md` | top precision, T+10 net return, positive rate | retire profile; keep score floor 34 |
