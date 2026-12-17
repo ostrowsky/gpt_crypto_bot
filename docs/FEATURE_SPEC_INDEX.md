@@ -204,6 +204,7 @@ metrics, rejected results and approvals are not renamed as new demo profit evide
 | AW + S winners and missed legs | offline research | `docs/specs/swing-refinement.md` | attribution, quiet alerts and correction exits | independent forward validation |
 | Swing transitions and remaining potential | offline research | `docs/specs/swing-transition.md` | early entries, forward returns and peak timing | no deployment |
 | Unified swing life cycle | offline research | `docs/specs/swing-lifecycle.md` | 659 pairs, WATCH, BUY and peak exits | no deployment |
+| Swing ranking and capacity | offline research | `docs/specs/swing-capacity.md` | independent alerts, rotation and exhaustion | no deployment |
 | Early signal and re-entry labeling | shipped notification correctness repair | `docs/specs/early-signal-reentry-labeling.md` | early blocked-alert clarity, same-day re-entry ordinal | notification-only; score floor 34 retained after rejected max-period rescue |
 | Early-signal one-bar persistence replay | maximum-period replay inconclusive; production unchanged | `docs/specs/early-signal-one-bar-persistence-replay.md` | later-BUY conversion, final-top precision, T+10 net, candidate pressure | repair contiguous causal-pair telemetry before rerun; do not promote from 48 aligned cases |
 | High-volume breakout score rescue | maximum-period replay rejected; production unchanged | `docs/specs/closed-bar-discovery-cadence.md` | top precision, T+10 net return, positive rate | retire profile; keep score floor 34 |
