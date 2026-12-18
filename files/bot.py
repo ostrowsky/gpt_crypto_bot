@@ -84,6 +84,7 @@ from build_info import build_badge as _runtime_build_badge
 
 import config
 import botlog
+import p6_trends
 from monitor import (
     MonitorState,
     _build_full_watchlist_reports,
@@ -882,7 +883,8 @@ def _main_menu_text() -> str:
         f"Монет в списке: *{len(wl)}*\n"
         f"Монет «в игре» сегодня: *{len(state.hot_coins)}*\n"
         f"Сигналов main: *{len(state.positions)}*\n"
-        f"Единый портфель: *{unified_pos}/{max_pos}*"
+        f"Модельный портфель: *{unified_pos}/{max_pos}*\n"
+        f"/trends — многодневные тренды P6 без лимита позиций"
     )
 
 
@@ -919,6 +921,30 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     chat_id = update.message.chat_id
     _save_chat_id(chat_id)
     await _send_main_menu(update, ctx, refresh_quick_keyboard=True)
+
+
+async def cmd_trends(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    chat = update.message.chat_id
+    query = (ctx.args or [""])[0].strip().lower()
+    try:
+        if query == "off":
+            p6_trends.subscribe(p6_trends.SUBS, chat, False)
+            messages = ["Уведомления P6 отключены."]
+        elif not config.P6_TRACKING_ENABLED:
+            messages = ["Сопровождение P6 отключено."]
+        elif query == "on":
+            p6_trends.subscribe(p6_trends.SUBS, chat, True)
+            messages = ["Уведомления P6 включены для этого чата. Отключить /trends off"]
+        else:
+            snapshot = await asyncio.to_thread(p6_trends.load, p6_trends.STATE)
+            now = int(datetime.now(timezone.utc).timestamp()*1000)//p6_trends.STEP
+            messages = (p6_trends.render(snapshot, query[:32], now) if snapshot
+                        else ["P6 · первый срез ещё не готов."])
+    except (OSError, ValueError):
+        log.exception("P6 snapshot unavailable")
+        messages = ["Данные P6 временно недоступны."]
+    for message in messages:
+        await _send_message_control(ctx.application, chat, message, timeout=4.0)
 
 
 async def cmd_positions(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1675,6 +1701,12 @@ async def _post_init(app: Application) -> None:
     """При старте: уведомляет пользователей и автоматически запускает анализ+мониторинг."""
     asyncio.create_task(_refresh_position_cache_async())
     asyncio.create_task(_auto_reanalyze(app))
+    if config.P6_TRACKING_ENABLED:
+        async def notify(chat, text):
+            await _send_message_control(app, chat, text, timeout=4.0)
+
+        app.bot_data["p6_worker"] = asyncio.create_task(
+            p6_trends.run(config.load_watchlist, fetch_klines, notify), name="p6-watchlist")
 
     # ML: запускаем фоновый сборщик данных (каждые 15 минут обновляет ml_dataset.jsonl)
     # Важно: data_collector импортируется здесь чтобы не создавать циклических импортов
@@ -1689,6 +1721,13 @@ async def _post_init(app: Application) -> None:
         log.info("DataCollector disabled in Telegram bot process")
 
     asyncio.create_task(_startup_scan_and_resume(app))
+
+
+async def _stop_p6_worker(app: Application) -> None:
+    worker = app.bot_data.pop("p6_worker", None)
+    if worker is not None:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
 
 
 async def _startup_scan_and_resume(app: Application) -> None:
@@ -1811,11 +1850,13 @@ def main() -> None:
         .get_updates_request(updates_request)
         .concurrent_updates(True)
         .post_init(_post_init)
+        .post_stop(_stop_p6_worker)
         .build()
     )
     app.add_handler(CommandHandler("start", cmd_start, block=False))
     app.add_handler(CommandHandler("menu",  cmd_start, block=False))
     app.add_handler(CommandHandler("positions", cmd_positions))
+    app.add_handler(CommandHandler("trends", cmd_trends))
     app.add_handler(CommandHandler("why",   cmd_why))
     app.add_handler(CommandHandler("test",  cmd_test))
     app.add_handler(CallbackQueryHandler(btn, block=False))

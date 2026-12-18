@@ -1,9 +1,9 @@
 # Scout Optimization Spec
 
-Last updated: 2026-05-16 13:29 Europe/Budapest
+Objective updated 2026-12-18 Europe/Budapest
 
 ## Objective
-The bot is optimized for timely capture of same-day watchlist top gainers while keeping a single unified portfolio of the 10 most promising positions. Every production algorithm change must be backed by replay/backtest evidence before it is enabled.
+gpt_crypto_bot prioritizes detection and independent tracking of multi-day trends across the watchlist. Measure first-third entries, profitable near-peak exits, unique complete cycles and unresolved signals. Portfolio capacity cannot suppress these observations. The independent Binance Demo bot owns limited-capital allocation and execution. See [the split contract](docs/specs/independent-p6-trends.md). The ten-position simulation and daily ranking below are legacy comparisons. Every production algorithm change must be backed by replay/backtest evidence before it is enabled.
 
 ## Delivery Discipline
 - Non-trivial work is spec-first by default. Before implementation, create or update a feature spec under `docs/specs/` and register it in `docs/FEATURE_SPEC_INDEX.md`.
