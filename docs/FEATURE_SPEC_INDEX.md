@@ -218,6 +218,7 @@ metrics, rejected results and approvals are not renamed as new demo profit evide
 | Staged P6 and B entries | offline research | `docs/specs/p6-stages.md` | watch upgrades, prediction and timing | no deployment |
 | P6 and B entry tiers | offline research | `docs/specs/p6-tiers.md` | source-specific entry and priority signals | no deployment |
 | P6 and B external data | offline research | `docs/specs/p6-external.md` | spot, derivatives and wallet flow | no deployment |
+| P6 and B flow confirmation | offline research | `docs/specs/p6-flow.md` | spot demand, perpetual lead and dynamic D | no deployment |
 | Early signal and re-entry labeling | shipped notification correctness repair | `docs/specs/early-signal-reentry-labeling.md` | early blocked-alert clarity, same-day re-entry ordinal | notification-only; score floor 34 retained after rejected max-period rescue |
 | Early-signal one-bar persistence replay | maximum-period replay inconclusive; production unchanged | `docs/specs/early-signal-one-bar-persistence-replay.md` | later-BUY conversion, final-top precision, T+10 net, candidate pressure | repair contiguous causal-pair telemetry before rerun; do not promote from 48 aligned cases |
 | High-volume breakout score rescue | maximum-period replay rejected; production unchanged | `docs/specs/closed-bar-discovery-cadence.md` | top precision, T+10 net return, positive rate | retire profile; keep score floor 34 |
