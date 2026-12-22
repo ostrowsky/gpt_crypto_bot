@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 
-def events(z):
+def events(z, deduplicate=True):
     ts, op, high, close, volume, buys = z.T
     median = pd.Series(volume).shift().rolling(60).median().to_numpy()
     peak = pd.Series(high).shift().rolling(60).max().to_numpy()
@@ -15,7 +15,7 @@ def events(z):
     ix = ix[(ix >= 66) & (ix+121 < len(ts))]
     gaps = np.r_[0, np.cumsum(np.diff(ts) != 60000)]
     ix = ix[gaps[ix+121] == gaps[ix-66]]
-    if len(ix):
+    if deduplicate and len(ix):
         ix = ix[np.r_[True, np.diff(ix) > 120]]
     return ix
 

@@ -508,6 +508,7 @@ async def _send_message_control(
     reply_markup=None,
     timeout: float = 1.8,
     audit_delivery: bool = True,
+    require_delivery: bool = False,
 ) -> None:
     meta = classify_message(text)
     if audit_delivery:
@@ -582,6 +583,8 @@ async def _send_message_control(
                 **meta,
             )
         log.warning("control send PTB fallback failed chat_id=%s: %s", chat_id, exc.__class__.__name__)
+        if require_delivery:
+            raise
 
 
 async def _send(chat_id: int, text: str, app: Application) -> None:
@@ -592,6 +595,7 @@ async def _send(chat_id: int, text: str, app: Application) -> None:
         parse_mode=ParseMode.MARKDOWN,
         timeout=1.8,
         audit_delivery=False,
+        require_delivery=True,
     )
 
 
@@ -1703,7 +1707,7 @@ async def _post_init(app: Application) -> None:
     asyncio.create_task(_auto_reanalyze(app))
     if config.P6_TRACKING_ENABLED:
         async def notify(chat, text):
-            await _send_message_control(app, chat, text, timeout=4.0)
+            await _send_message_control(app, chat, text, timeout=4.0, require_delivery=True)
 
         app.bot_data["p6_worker"] = asyncio.create_task(
             p6_trends.run(config.load_watchlist, fetch_klines, notify), name="p6-watchlist")
@@ -1742,17 +1746,19 @@ async def _startup_scan_and_resume(app: Application) -> None:
                 text="Кнопки меню включены.",
                 reply_markup=kb_quick_menu(),
             )
-            await app.bot.send_message(
+            receipt = await app.bot.send_message(
                 chat_id=cid,
                 text=(
                     f"🤖 *Бот перезапущен*\n\n"
                     f"{build_badge()}\n\n"
                     f"Монет в списке: *{len(wl)}*\n"
-                    f"Меню уже доступно. Фоновый анализ запускаю отдельно."
+                    + ("P6 · 4ч · подписка /trends on\n" if config.P6_TRACKING_ENABLED else "")
+                    + "Меню уже доступно. Фоновый анализ запускаю отдельно."
                 ),
                 parse_mode=ParseMode.MARKDOWN,
                 reply_markup=kb_main(),
             )
+            log.info("Startup Telegram receipt message_id=%s", receipt.message_id)
         except Exception as e:
             log.warning("startup notify failed for %s: %s", cid, e)
 

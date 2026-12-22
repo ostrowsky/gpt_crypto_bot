@@ -224,6 +224,7 @@ metrics, rejected results and approvals are not renamed as new demo profit evide
 | P6 attribution | research and shadow | `docs/specs/p6-attribution.md` | relative results and journal | no orders |
 | P6 adaptive exits | offline research | `docs/specs/p6-adaptive-exits.md` | fixed P6 and D QVK comparison | no deployment |
 | P6 paired exits | offline research | `docs/specs/p6-exit-pair.md` | common signals and two benchmarks | no deployment |
+| P6 capacity alerts | notification and replay | `docs/specs/p6-capacity-alerts.md` | independent observation and minute study | no orders |
 | Early signal and re-entry labeling | shipped notification correctness repair | `docs/specs/early-signal-reentry-labeling.md` | early blocked-alert clarity, same-day re-entry ordinal | notification-only; score floor 34 retained after rejected max-period rescue |
 | Early-signal one-bar persistence replay | maximum-period replay inconclusive; production unchanged | `docs/specs/early-signal-one-bar-persistence-replay.md` | later-BUY conversion, final-top precision, T+10 net, candidate pressure | repair contiguous causal-pair telemetry before rerun; do not promote from 48 aligned cases |
 | High-volume breakout score rescue | maximum-period replay rejected; production unchanged | `docs/specs/closed-bar-discovery-cadence.md` | top precision, T+10 net return, positive rate | retire profile; keep score floor 34 |

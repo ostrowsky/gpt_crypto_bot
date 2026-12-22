@@ -413,6 +413,7 @@ _last_cross_ts:      dict  = {}     # sym в†’ timestamp РїРѕСЃР»Р�
 # в”Ђв”Ђ Portfolio / entry quality controls в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 # Informational P6 tracking is independent of the legacy simulated book.
 P6_TRACKING_ENABLED: bool = True
+CAPACITY_WATCH_ALERTS: bool = True
 MAX_OPEN_POSITIONS: int = 10
 UNIFIED_PORTFOLIO_ENABLED: bool = True
 UNIFIED_PORTFOLIO_MAX_POSITIONS: int = 10

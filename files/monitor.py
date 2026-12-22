@@ -3937,6 +3937,28 @@ def _portfolio_open_count(state: "MonitorState") -> int:
     return len(state.positions) + n_external
 
 
+async def _capacity_notice(state, send, sym, tf, bar_ts, mode, price):
+    """Observe a qualified candidate without admitting a portfolio position."""
+    if not getattr(config, "CAPACITY_WATCH_ALERTS", False):
+        return
+    seen = state.__dict__.setdefault("capacity_notices", {})
+    key = (sym, tf)
+    if bar_ts <= seen.get(key, -1):
+        return
+    seen[key] = bar_ts
+    try:
+        await send(
+            f"🔎 *Наблюдение* — {sym} `[{tf}]`\n"
+            f"Цена `{price:.8g}` · режим `{mode}`\n"
+            "Достигнут лимит портфеля или группы. Позиция не открыта."
+        )
+        log.info("CAPACITY WATCH dispatched %s [%s] bar=%s", sym, tf, bar_ts)
+    except Exception as exc:
+        if seen.get(key) == bar_ts:
+            seen.pop(key)
+        log.warning("CAPACITY WATCH failed %s [%s] %s", sym, tf, type(exc).__name__)
+
+
 def _check_portfolio_limits(
     sym: str,
     state: "MonitorState",
@@ -6742,6 +6764,7 @@ async def _poll_coin(
                                 reason=late_rotation_reason,
                             )
                             botlog.log_blocked(sym, tf, float(c[i]), late_rotation_reason, signal_type="late_impulse_rotation")
+                            await _capacity_notice(state, send, sym, tf, int(data["t"][i]), preview_mode, float(c[i]))
                             return
                     replace_pos = _find_replaceable_position(
                         state,
@@ -6809,6 +6832,7 @@ async def _poll_coin(
                         port_ok = True
                         port_reason = ""
                 if not port_ok:
+                    await _capacity_notice(state, send, sym, tf, int(data["t"][i]), preview_mode, float(c[i]))
                     _block_interval = getattr(config, "BLOCK_LOG_INTERVAL_BARS", 4)
                     bar_ms_b = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
                     _block_until = state.block_logged.get(sym, 0)
