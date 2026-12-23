@@ -35,6 +35,12 @@ class NoticeTests(unittest.IsolatedAsyncioTestCase):
                 await monitor._capacity_notice(state, send, "BTCUSDT", "1h", 1, "test", 1.)
         self.assertEqual(send.await_count, 2)
 
+    def test_repeated_block(self):
+        z = np.ones((5, 6))
+        z[:, 0] = [0, 1, 2, 1, 2]
+        z[4, 1] = 2
+        np.testing.assert_equal(study.normalize(z), z[:2])
+
     def test_month_boundaries(self):
         z = np.ones((500, 6))
         z[:, 0] = np.arange(500)*60000

@@ -58,8 +58,17 @@ def archive(symbol, date):
         z = pd.read_csv(stream, header=None, usecols=[0, 1, 2, 4, 5, 9], dtype=float).to_numpy()
     if z[0, 0] > 1e14:
         z[:, 0] /= 1000
-    if not np.isfinite(z).all() or (np.diff(z[:, 0]) <= 0).any():
+    return normalize(z)
+
+
+def normalize(z):
+    if not np.isfinite(z).all():
         raise ValueError("bad minute series")
+    if (np.diff(z[:, 0]) <= 0).any():
+        frame = pd.DataFrame(z).drop_duplicates()
+        z = frame.drop_duplicates(subset=[0], keep=False).sort_values(0).to_numpy()
+        if not len(z):
+            raise ValueError("no unambiguous minutes")
     return z
 
 

@@ -41,3 +41,10 @@ authorized chats, check that occupied positions are not replaced by
 an observation. Keep the maximum available historical replay offline.
 It is a diagnostic for minute impulses, independent of legacy capacity.
 Production BUY/SELL criteria and capital management remain unchanged.
+
+Archive correction Dec 23. Some Binance monthly files repeat a block.
+Sort by timestamp, collapse exact duplicates of the six inputs and
+exclude conflicting minutes. The continuity guard excludes dependent
+windows. Resume failed symbols from atomic checkpoints. Do not change
+the impulse definition. Absent daily files are excluded, not flat
+returns. A snapshot of previously complete months may end mid-listing.
