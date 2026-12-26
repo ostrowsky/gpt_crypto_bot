@@ -228,6 +228,7 @@ metrics, rejected results and approvals are not renamed as new demo profit evide
 | Telegram bot Windows logon | local launcher | `docs/specs/bot-logon.md` | one instance after sign-in | remove user shortcut to disable |
 | P6 hourly bridge | offline diagnostic | `docs/specs/p6-hour-bridge.md` | unique early legs and peak exits | no deployment |
 | P6 alert cascade | offline diagnostic | `docs/specs/p6-alert-cascade.md` | false alerts and retained cycles | no deployment |
+| P6 five filters | offline research | `docs/specs/p6-five-filters.md` | retained cycles and false alerts | no deployment |
 | Early signal and re-entry labeling | shipped notification correctness repair | `docs/specs/early-signal-reentry-labeling.md` | early blocked-alert clarity, same-day re-entry ordinal | notification-only; score floor 34 retained after rejected max-period rescue |
 | Early-signal one-bar persistence replay | maximum-period replay inconclusive; production unchanged | `docs/specs/early-signal-one-bar-persistence-replay.md` | later-BUY conversion, final-top precision, T+10 net, candidate pressure | repair contiguous causal-pair telemetry before rerun; do not promote from 48 aligned cases |
 | High-volume breakout score rescue | maximum-period replay rejected; production unchanged | `docs/specs/closed-bar-discovery-cadence.md` | top precision, T+10 net return, positive rate | retire profile; keep score floor 34 |
