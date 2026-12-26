@@ -1,6 +1,7 @@
 param(
     [string]$Token = $env:TELEGRAM_BOT_TOKEN,
-    [switch]$ForceRestart = $true
+    [switch]$ForceRestart = $true,
+    [switch]$AtLogon
 )
 
 $ErrorActionPreference = "Stop"
@@ -18,6 +19,13 @@ $launcherLog = Join-Path $runtimeDir "start_bot_bg.log"
 $envFile = Join-Path $workdir ".env"
 $lockFile = Join-Path $workdir "bot.lock"
 
+if ($AtLogon) {
+    $ForceRestart = $false
+    $mutex = New-Object System.Threading.Mutex($false, 'Local\GPTCryptoBotLogon')
+    if (-not $mutex.WaitOne(0)) { exit 0 }
+    # Dedicated short-lived powershell.exe owns this mutex until it exits.
+}
+
 if (-not (Test-Path $runtimeDir)) {
     New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
 }
@@ -28,7 +36,8 @@ function Get-BotPythonProcesses {
         $matches = Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'py.exe'" -ErrorAction Stop |
             Where-Object {
                 $_.ExecutablePath -eq $python -and
-                [string]$_.CommandLine -match $botScriptEscaped
+                ([string]$_.CommandLine -match $botScriptEscaped -or
+                 ($AtLogon -and [string]$_.CommandLine -match '(?i)(?:^|[\s"\\])bot\.py(?:["\s]|$)'))
             }
         $out = @()
         foreach ($match in $matches) {
@@ -39,6 +48,7 @@ function Get-BotPythonProcesses {
         }
         return @($out)
     } catch {
+        if ($AtLogon) { throw }
         return @()
     }
 }
@@ -173,6 +183,10 @@ if (-not $Token) {
 }
 
 $existing = @(Get-BotPythonProcesses)
+if ($AtLogon -and $existing.Count) {
+    Write-LauncherLog "logon: already running pid=$($existing[0].Id)"
+    exit 0
+}
 if ($existing.Count -gt 0) {
     if (-not $ForceRestart) {
         $existing |
@@ -184,7 +198,7 @@ if ($existing.Count -gt 0) {
 }
 
 $lockPid = Read-LockPid
-if ($lockPid -gt 0) {
+if ($lockPid -gt 0 -and -not $AtLogon) {
     if (-not $ForceRestart) {
         [pscustomobject]@{
             PythonPid = $lockPid
@@ -195,12 +209,16 @@ if ($lockPid -gt 0) {
     Stop-LockPid -TargetPid $lockPid
 }
 
-Stop-StaleWrapper
-Start-Sleep -Seconds 1
-
-Remove-Item $stdout -Force -ErrorAction SilentlyContinue
-Remove-Item $stderr -Force -ErrorAction SilentlyContinue
-Remove-Item $launcherLog -Force -ErrorAction SilentlyContinue
+if (-not $AtLogon) {
+    Stop-StaleWrapper
+    Start-Sleep -Seconds 1
+    Remove-Item $stdout -Force -ErrorAction SilentlyContinue
+    Remove-Item $stderr -Force -ErrorAction SilentlyContinue
+    Remove-Item $launcherLog -Force -ErrorAction SilentlyContinue
+} else {
+    if (@(Get-BotPythonProcesses).Count) { exit 0 }
+    Write-LauncherLog "logon: starting after process check"
+}
 Remove-Item $pidFile -Force -ErrorAction SilentlyContinue
 Remove-Item $runnerFile -Force -ErrorAction SilentlyContinue
 Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
@@ -247,7 +265,7 @@ for ($i = 0; $i -lt 15; $i++) {
         $launchObserved = $true
         break
     }
-    if (Test-Path $stderr) {
+    if (-not $AtLogon -and (Test-Path $stderr)) {
         try {
             $stderrInfo = Get-Item $stderr -ErrorAction Stop
             if (((Get-Date) - $stderrInfo.LastWriteTime).TotalSeconds -le 15) {
