@@ -24,7 +24,9 @@ def classify_message(text: str) -> dict[str, Any]:
         kind = "buy"
     elif "сигнал продажи" in lower or "sell signal" in lower:
         kind = "sell"
-    elif "watch only" in lower or "shadow re-entry" in lower:
+    elif text.startswith("🏁 Итог наблюдения"):
+        kind = "watch_end"
+    elif text.startswith("🔎 Наблюдение") or "watch only" in lower or "shadow re-entry" in lower:
         kind = "watch"
     elif "v2 shadow" in lower:
         kind = "v2_shadow"

@@ -16,6 +16,7 @@ import numpy as np
 import agentlog
 import config
 from telegram_delivery_audit import classify_message
+import alert_focus
 from unified_portfolio import load_main_positions_raw, ranked_unified_positions
 def _entry_signal_score(
     mode: str,
@@ -218,7 +219,7 @@ def _load_chat_ids() -> list[int]:
         try:
             payload = json.loads(candidate.read_text(encoding="utf-8"))
             if isinstance(payload, list):
-                return [int(x) for x in payload]
+                return [int(x) for x in payload if alert_focus.allowed(x)]
         except Exception:
             continue
     return []
@@ -437,6 +438,13 @@ async def _send_telegram(session: aiohttp.ClientSession, text: str) -> None:
             **meta,
         )
         return
+    text, ticket = alert_focus.route("agent", text)
+    if text is None:
+        agentlog.log_telegram_delivery(delivery_stage="skipped", delivery_path="focus",
+                                       chat_id=None, **meta)
+        return
+    meta = classify_message(text)
+    delivered = False
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     timeout = aiohttp.ClientTimeout(total=12)
     for chat_id in chat_ids:
@@ -454,6 +462,7 @@ async def _send_telegram(session: aiohttp.ClientSession, text: str) -> None:
             ) as resp:
                 resp.raise_for_status()
                 await resp.text()
+                delivered = True
                 agentlog.log_telegram_delivery(
                     delivery_stage="ok",
                     delivery_path="agent",
@@ -469,6 +478,8 @@ async def _send_telegram(session: aiohttp.ClientSession, text: str) -> None:
                 **meta,
             )
             log.warning("telegram send failed for %s: %s", chat_id, exc)
+    if not delivered:
+        alert_focus.release(ticket)
 
 
 def _entry_params(mode: str, tf: str) -> tuple[float, int]:

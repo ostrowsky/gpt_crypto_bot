@@ -21,24 +21,24 @@ DEFAULT_WATCHLIST: list[str] = [
     "BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT",
     "TRXUSDT", "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "SHIBUSDT",
     "DOTUSDT", "LINKUSDT", "LTCUSDT", "BCHUSDT", "UNIUSDT",
-    "TONUSDT", "NEARUSDT", "ICPUSDT", "AAVEUSDT", "HBARUSDT",
+    "NEARUSDT", "ICPUSDT", "AAVEUSDT", "HBARUSDT",
     "ARBUSDT", "OPUSDT", "POLUSDT", "SUIUSDT", "APTUSDT",
     "STRKUSDT", "ZROUSDT", "UMAUSDT", "ENAUSDT", "SEIUSDT",
-    "METISUSDT", "MKRUSDT", "CRVUSDT", "SUSHIUSDT", "COMPUSDT",
+    "METISUSDT", "CRVUSDT", "SUSHIUSDT", "COMPUSDT",
     "YFIUSDT", "SNXUSDT", "LDOUSDT", "1INCHUSDT", "DYDXUSDT",
-    "FETUSDT", "RNDRUSDT", "TAOUSDT", "INJUSDT", "ATOMUSDT",
-    "ALGOUSDT", "XLMUSDT", "XTZUSDT", "EOSUSDT", "CELOUSDT",
+    "FETUSDT", "TAOUSDT", "INJUSDT", "ATOMUSDT",
+    "ALGOUSDT", "XLMUSDT", "XTZUSDT", "CELOUSDT",
     "ETCUSDT", "FILUSDT", "EGLDUSDT", "PAXGUSDT", "QNTUSDT",
     "RUNEUSDT", "CAKEUSDT", "GRTUSDT", "AXSUSDT", "SANDUSDT",
     "MANAUSDT", "CHZUSDT", "APEUSDT", "FLOKIUSDT", "WIFUSDT",
     "BONKUSDT", "ILVUSDT", "AUDIOUSDT", "JASMYUSDT", "ACHUSDT",
     "CFXUSDT", "ENSUSDT", "GMTUSDT", "ORDIUSDT", "WLDUSDT",
-    "BLURUSDT", "LRCUSDT", "ZRXUSDT", "ZILUSDT", "KSMUSDT",
-    "BATUSDT", "AMPUSDT", "BNTUSDT", "MDTUSDT", "GLMUSDT",
-    "FLUXUSDT", "OXTUSDT", "BAKEUSDT", "PYRUSDT", "TRUUSDT",
-    "ARUSDT", "COTIUSDT", "CELRUSDT", "QIUSDT", "SNTUSDT",
+    "BLURUSDT", "ZRXUSDT", "ZILUSDT", "KSMUSDT",
+    "BATUSDT", "AMPUSDT", "BNTUSDT", "GLMUSDT",
+    "FLUXUSDT",
+    "ARUSDT", "COTIUSDT", "CELRUSDT", "QIUSDT",
     "AXLUSDT", "TIAUSDT", "AEVOUSDT", "RENDERUSDT", "XAIUSDT",
-    "C98USDT", "ACAUSDT", "LQTYUSDT", "DOGSUSDT", "MEMEUSDT",
+    "C98USDT", "LQTYUSDT", "DOGSUSDT", "MEMEUSDT",
 ]
 
 def load_watchlist() -> list[str]:
@@ -413,6 +413,7 @@ _last_cross_ts:      dict  = {}     # sym в†’ timestamp РїРѕСЃР»Р�
 # в”Ђв”Ђ Portfolio / entry quality controls в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 # Informational P6 tracking is independent of the legacy simulated book.
 P6_TRACKING_ENABLED: bool = True
+FOCUSED_ALERTS_ENABLED: bool = True
 CAPACITY_WATCH_ALERTS: bool = True
 MAX_OPEN_POSITIONS: int = 10
 UNIFIED_PORTFOLIO_ENABLED: bool = True

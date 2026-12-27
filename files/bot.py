@@ -72,6 +72,8 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMa
 from telegram.constants import ParseMode
 from telegram.request import HTTPXRequest
 from telegram.ext import (
+    ApplicationHandlerStop,
+    TypeHandler,
     Application,
     CallbackQueryHandler,
     CommandHandler,
@@ -96,6 +98,7 @@ from monitor import (
 from menu_text import is_hide_menu_text, is_open_menu_text
 from strategy import market_scan, check_entry_conditions, check_setup_conditions, analyze_coin, fetch_klines, get_entry_mode
 from telegram_delivery_audit import classify_message
+import alert_focus
 
 
 class _TelegramTokenRedactionFilter(logging.Filter):
@@ -787,12 +790,14 @@ try:
     _chat_ids_file = Path(".chat_ids")
     if _chat_ids_file.exists():
         import json as _json
-        _known_chat_ids = set(_json.loads(_chat_ids_file.read_text()))
+        _known_chat_ids = {cid for cid in _json.loads(_chat_ids_file.read_text()) if alert_focus.allowed(cid)}
 except Exception:
     pass
 
 
 def _save_chat_id(chat_id: int) -> None:
+    if not alert_focus.allowed(chat_id):
+        return
     _known_chat_ids.add(chat_id)
     try:
         import json as _json
@@ -807,7 +812,14 @@ def _make_broadcast_send(app: "Application"):
     РСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РґР»СЏ monitoring_loop Р·Р°РїСѓС‰РµРЅРЅРѕРіРѕ РёР· Р°РІС‚Рѕ-СЂРµР°РЅР°Р»РёР·Р°.
     """
     async def _broadcast(text: str) -> None:
+        original = text
+        text, ticket = alert_focus.route("bot", text)
+        if text is None:
+            botlog.log_telegram_delivery(delivery_stage="skipped", delivery_path="focus",
+                                         chat_id=None, **classify_message(original))
+            return
         meta = classify_message(text)
+        delivered = False
         chat_ids = list(_known_chat_ids)
         if not chat_ids:
             botlog.log_telegram_delivery(
@@ -825,6 +837,7 @@ def _make_broadcast_send(app: "Application"):
             )
             try:
                 await _send(cid, text, app)
+                delivered = True
                 botlog.log_telegram_delivery(
                     delivery_stage="ok",
                     delivery_path="broadcast",
@@ -840,6 +853,8 @@ def _make_broadcast_send(app: "Application"):
                     **meta,
                 )
                 log.warning("broadcast send failed for %s: %s", cid, e)
+        if not delivered:
+            alert_focus.release(ticket)
         # Сохраняем chat_ids на диск при каждой отправке
         try:
             import json as _json
@@ -1124,23 +1139,7 @@ async def btn(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         # Автоматически стартуем мониторинг после анализа
         state.running = True
 
-        async def send_msg_sas(text: str) -> None:
-            # Отправляем в чат где нажата кнопка + всем остальным подписчикам
-            sent_to = set()
-            for cid in list(_known_chat_ids):
-                try:
-                    await _send(cid, text, ctx.application)
-                    sent_to.add(cid)
-                except Exception:
-                    pass
-            # Если chat_id почему-то не в _known_chat_ids — шлём отдельно
-            if chat_id not in sent_to:
-                try:
-                    await _send(chat_id, text, ctx.application)
-                except Exception:
-                    pass
-
-        state.task = asyncio.create_task(monitoring_loop(state, send_msg_sas))
+        state.task = asyncio.create_task(monitoring_loop(state, _make_broadcast_send(ctx.application)))
 
         from datetime import datetime, timezone
         now_str    = datetime.now(timezone.utc).strftime("%H:%M UTC")
@@ -1707,6 +1706,8 @@ async def _post_init(app: Application) -> None:
     asyncio.create_task(_auto_reanalyze(app))
     if config.P6_TRACKING_ENABLED:
         async def notify(chat, text):
+            if not alert_focus.allowed(chat):
+                return
             await _send_message_control(app, chat, text, timeout=4.0, require_delivery=True)
 
         app.bot_data["p6_worker"] = asyncio.create_task(
@@ -1759,6 +1760,8 @@ async def _startup_scan_and_resume(app: Application) -> None:
                 reply_markup=kb_main(),
             )
             log.info("Startup Telegram receipt message_id=%s", receipt.message_id)
+            botlog.log_telegram_delivery(delivery_stage="ok", delivery_path="startup",
+                                         chat_id=cid, **classify_message(receipt.text))
         except Exception as e:
             log.warning("startup notify failed for %s: %s", cid, e)
 
@@ -1801,6 +1804,11 @@ async def _startup_scan_and_resume(app: Application) -> None:
             except Exception:
                 pass
 
+
+
+async def _restrict_destination(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not alert_focus.allowed(getattr(update.effective_chat, "id", None)):
+        raise ApplicationHandlerStop
 
 
 async def _on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1859,6 +1867,7 @@ def main() -> None:
         .post_stop(_stop_p6_worker)
         .build()
     )
+    app.add_handler(TypeHandler(Update, _restrict_destination), group=-1)
     app.add_handler(CommandHandler("start", cmd_start, block=False))
     app.add_handler(CommandHandler("menu",  cmd_start, block=False))
     app.add_handler(CommandHandler("positions", cmd_positions))
