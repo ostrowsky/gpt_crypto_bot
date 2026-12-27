@@ -248,6 +248,7 @@ metrics, rejected results and approvals are not renamed as new demo profit evide
 | F and C coin audit | offline study | `docs/specs/p6-fcoin.md` | ranking, amplitude, flow and shadow replay | no deployment |
 | C futures demand | offline study | `docs/specs/p6-cflow.md` | recovery and demand | no deployment |
 | C demand isolation | offline study | `docs/specs/p6-cdemand.md` | matched futures comparisons | no deployment |
+| C+M causal diagnostics | offline study | `docs/specs/p6-cmlead.md` | lead, absorption, heat and delay | no deployment |
 | Early signal and re-entry labeling | shipped notification correctness repair | `docs/specs/early-signal-reentry-labeling.md` | early blocked-alert clarity, same-day re-entry ordinal | notification-only; score floor 34 retained after rejected max-period rescue |
 | Early-signal one-bar persistence replay | maximum-period replay inconclusive; production unchanged | `docs/specs/early-signal-one-bar-persistence-replay.md` | later-BUY conversion, final-top precision, T+10 net, candidate pressure | repair contiguous causal-pair telemetry before rerun; do not promote from 48 aligned cases |
 | High-volume breakout score rescue | maximum-period replay rejected; production unchanged | `docs/specs/closed-bar-discovery-cadence.md` | top precision, T+10 net return, positive rate | retire profile; keep score floor 34 |
