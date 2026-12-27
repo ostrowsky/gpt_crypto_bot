@@ -13,7 +13,7 @@ OUT = a.ROOT / "sync"
 END = a.END // 4
 
 
-def load():
+def load(min_bars=367):
     blocks = []
     sums = np.zeros(END)
     counts = sums.copy()
@@ -33,7 +33,7 @@ def load():
             ix = bars[:, 0].astype(int)
             sums[ix] += np.log(bars[:, 4]/bars[:, 1])
             counts[ix] += 1
-            if len(bars) >= 367:
+            if len(bars) >= min_bars:
                 blocks.append((sid, bars))
     print(len(hours), sum(hours.values()), len(set(s for s, _ in blocks)),
           pd.Timestamp(int(np.flatnonzero(counts)[0])*4, unit="h"))
