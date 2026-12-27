@@ -144,13 +144,14 @@ class CanaryTests(unittest.TestCase):
         import monitor
         source=Path(monitor.__file__).read_text(encoding='utf-8')
         lines=source.splitlines()
-        deletions=[node for node in ast.walk(ast.parse(source)) if isinstance(node,ast.Delete)
-                   and any(ast.unparse(target).startswith('state.positions[') for target in node.targets)]
-        self.assertEqual(len(deletions),8)
-        for node in deletions:
-            preceding='\n'.join(lines[max(0,node.lineno-24):node.lineno-1])
-            self.assertTrue('_register_suspicious_reentry_watch(' in preceding
-                            or "canary_observation('request'" in preceding,node.lineno)
+        commits=[node for node in ast.walk(ast.parse(source)) if isinstance(node,ast.Call)
+                 and ast.unparse(node.func) == "_commit_exit"]
+        self.assertEqual(len(commits),8)
+        for node in commits:
+            following='\n'.join(lines[node.lineno:node.lineno+46])
+            self.assertLess(following.index('await send('), following.index('botlog.log_exit('))
+            self.assertTrue('_register_suspicious_reentry_watch(' in following
+                            or "canary_observation('request'" in following,node.lineno)
 
     def test_previous_cohort_entries_not_counted(self):
         path=self.registry/'portfolios'/'cohort.json'

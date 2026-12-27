@@ -4715,7 +4715,8 @@ class TestTelegramPositionsFreshness(unittest.TestCase):
         idx = src.find('elif action == "positions"')
         self.assertGreater(idx, 0, "positions callback branch not found")
         block = src[idx:idx + 700]
-        fresh_idx = block.find("await _fresh_positions_text_or_cache_async()")
+        fresh_idx = block.find("await _portfolio_message()")
+        self.assertIn("txt = await _fresh_positions_text_or_cache_async(rows)", src)
         send_idx = block.find("await _send_message_control(")
         self.assertGreater(fresh_idx, -1, "positions must build fresh portfolio text before sending")
         self.assertGreater(send_idx, fresh_idx, "positions must send only after fresh rebuild/fallback")

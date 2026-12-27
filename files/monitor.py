@@ -3710,15 +3710,34 @@ def _pos_from_dict(d: dict) -> "OpenPosition":
         last_macd_bar_i=d.get("last_macd_bar_i", -1),
     )
 
+def _write_snapshot(path, positions):
+    data = {sym: _pos_to_dict(pos) for sym, pos in positions.items()}
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        _json_pers.dump(data, f, ensure_ascii=False, indent=2)
+    _os_pers.replace(tmp, path)
+
+
+def _commit_exit(positions, pos):
+    """Commit before Telegram or label I/O. A stale task cannot close a re-entry."""
+    if positions.get(pos.symbol) is not pos:
+        return False
+    remaining = positions.copy()
+    del remaining[pos.symbol]
+    try:
+        _write_snapshot(getattr(config, "POSITIONS_FILE", "positions.json"), remaining)
+    except Exception:
+        log.exception("Exit deferred for %s: snapshot unavailable", pos.symbol)
+        return False
+    del positions[pos.symbol]
+    return True
+
+
 def save_positions(positions: dict) -> None:
     """Атомарно сохраняет позиции на диск."""
     path = getattr(config, "POSITIONS_FILE", "positions.json")
     try:
-        data = {sym: _pos_to_dict(pos) for sym, pos in positions.items()}
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            _json_pers.dump(data, f, ensure_ascii=False, indent=2)
-        _os_pers.replace(tmp, path)
+        _write_snapshot(path, positions)
         try:
             from actual_canary_outcomes import runtime as canary_observation
             canary_observation('finalize',path)
@@ -6785,6 +6804,8 @@ async def _poll_coin(
                         )
                         replace_pnl = replace_pos.pnl_pct(float(replace_price))
                         replace_icon = "??" if replace_pnl >= 0 else "??"
+                        if not _commit_exit(state.positions, replace_pos):
+                            return
                         if _aux_notifications_enabled():
                             await send(
                                 f"PORTFOLIO ROTATION\n\n"
@@ -6824,7 +6845,6 @@ async def _poll_coin(
                         except Exception as observation_error:
                             log.warning('Canary rotation observation unavailable: %s',observation_error)
                         old_tf = replace_pos.tf
-                        del state.positions[replace_pos.symbol]
                         save_positions(state.positions)
                         old_bar_ms = 15 * 60 * 1000 if old_tf == "15m" else 60 * 60 * 1000
                         state.cooldowns[replace_pos.symbol] = int(data["t"][i]) + getattr(config, "COOLDOWN_BARS", 8) * old_bar_ms
@@ -7215,6 +7235,8 @@ async def _poll_coin(
                     micro_close = float(micro_data["c"][micro_idx])
                     pnl = pos.pnl_pct(micro_close)
                     pnl_icon = "🟢" if pnl >= 0 else "🔴"
+                    if not _commit_exit(state.positions, pos):
+                        return
                     await send(
                         f"🔴 *СИГНАЛ ПРОДАЖИ*\n\n"
                         f"*{sym}*  `[{tf}]`\n"
@@ -7248,7 +7270,6 @@ async def _poll_coin(
                         exit_ts=int(micro_data["t"][micro_idx]),
                         pnl_pct=pnl,
                     )
-                    del state.positions[sym]
                     save_positions(state.positions)
                     bar_ms_cd = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
                     cooldown_bars = _cooldown_bars_after_exit(
@@ -7271,6 +7292,8 @@ async def _poll_coin(
     if pos.trail_stop > 0 and close_now < pos.trail_stop:
         pnl      = pos.pnl_pct(close_now)
         pnl_icon = "🟢" if pnl >= 0 else "🔴"
+        if not _commit_exit(state.positions, pos):
+            return
         await send(
             f"🔴 *СИГНАЛ ПРОДАЖИ*\n\n"
             f"*{sym}*  `[{tf}]`\n"
@@ -7299,7 +7322,6 @@ async def _poll_coin(
             exit_ts=int(data["t"][i]),
             pnl_pct=pnl,
         )
-        del state.positions[sym]
         save_positions(state.positions)  # персистируем при выходе
         bar_ms_cd = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
         cooldown_bars = _cooldown_bars_after_exit(
@@ -7380,6 +7402,8 @@ async def _poll_coin(
         pnl      = pos.pnl_pct(price)
         pnl_icon = "🟢" if pnl >= 0 else "🔴"
         mins     = pos.max_hold_bars * (15 if tf == "15m" else 60)
+        if not _commit_exit(state.positions, pos):
+            return
         await send(
             f"⏱ *ВЫХОД ПО ВРЕМЕНИ*\n\n"
             f"*{sym}*  `[{tf}]`\n"
@@ -7408,7 +7432,6 @@ async def _poll_coin(
             exit_ts=int(data["t"][i]),
             pnl_pct=pnl,
         )
-        del state.positions[sym]
         save_positions(state.positions)  # персистируем при выходе
         # Cooldown: COOLDOWN_BARS * длина бара в мс
         bar_ms = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
@@ -7434,6 +7457,8 @@ async def _poll_coin(
     if fast_loss_reason:
         pnl = pos.pnl_pct(close_now)
         pnl_icon = "🟢" if pnl >= 0 else "🔴"
+        if not _commit_exit(state.positions, pos):
+            return
         await send(
             f"🔴 *СИГНАЛ ПРОДАЖИ*\n\n"
             f"*{sym}*  `[{tf}]`\n"
@@ -7467,7 +7492,6 @@ async def _poll_coin(
             exit_ts=int(data["t"][i]),
             pnl_pct=pnl,
         )
-        del state.positions[sym]
         save_positions(state.positions)
         bar_ms = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
         cooldown_bars = _cooldown_bars_after_exit(
@@ -7484,6 +7508,8 @@ async def _poll_coin(
     if cleanup_reason:
         pnl = pos.pnl_pct(close_now)
         pnl_icon = "🟢" if pnl >= 0 else "🔴"
+        if not _commit_exit(state.positions, pos):
+            return
         await send(
             f"🔴 *СИГНАЛ ПРОДАЖИ*\n\n"
             f"*{sym}*  `[{tf}]`\n"
@@ -7517,7 +7543,6 @@ async def _poll_coin(
             exit_ts=int(data["t"][i]),
             pnl_pct=pnl,
         )
-        del state.positions[sym]
         save_positions(state.positions)
         bar_ms = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
         cooldown_bars = _cooldown_bars_after_exit(
@@ -7534,6 +7559,8 @@ async def _poll_coin(
     if quality_recheck_reason:
         pnl = pos.pnl_pct(close_now)
         pnl_icon = "🟢" if pnl >= 0 else "🔴"
+        if not _commit_exit(state.positions, pos):
+            return
         await send(
             f"🔴 *СИГНАЛ ПРОДАЖИ*\n\n"
             f"*{sym}*  `[{tf}]`\n"
@@ -7567,7 +7594,6 @@ async def _poll_coin(
             exit_ts=int(data["t"][i]),
             pnl_pct=pnl,
         )
-        del state.positions[sym]
         save_positions(state.positions)
         bar_ms = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
         cooldown_bars = _cooldown_bars_after_exit(
@@ -7627,6 +7653,8 @@ async def _poll_coin(
         pnl   = pos.pnl_pct(price)
         pnl_icon = "🟢" if pnl >= 0 else "🔴"
 
+        if not _commit_exit(state.positions, pos):
+            return
         await send(
             f"🔴 *СИГНАЛ ПРОДАЖИ*\n\n"
             f"*{sym}*  `[{tf}]`\n"
@@ -7654,7 +7682,6 @@ async def _poll_coin(
             exit_ts=int(data["t"][i]),
             pnl_pct=pnl,
         )
-        del state.positions[sym]
         save_positions(state.positions)  # персистируем при выходе
         bar_ms = 15 * 60 * 1000 if tf == "15m" else 60 * 60 * 1000
         cooldown_bars = _cooldown_bars_after_exit(

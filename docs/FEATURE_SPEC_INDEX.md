@@ -251,6 +251,7 @@ metrics, rejected results and approvals are not renamed as new demo profit evide
 | C+M causal diagnostics | offline study | `docs/specs/p6-cmlead.md` | lead, absorption, heat and delay | no deployment |
 | Broad signal audit | offline study | `docs/specs/p6-broad27.md` | all-coin regression and V2 | no deployment |
 | Production alert focus | Telegram | `docs/specs/alert-focus.md` | observation deduplication and destination pin | presentation only |
+| Portfolio restart safety | Telegram | `docs/specs/alert-focus.md` | persist before exit alerts and share live counts | restart canary |
 | Early signal and re-entry labeling | shipped notification correctness repair | `docs/specs/early-signal-reentry-labeling.md` | early blocked-alert clarity, same-day re-entry ordinal | notification-only; score floor 34 retained after rejected max-period rescue |
 | Early-signal one-bar persistence replay | maximum-period replay inconclusive; production unchanged | `docs/specs/early-signal-one-bar-persistence-replay.md` | later-BUY conversion, final-top precision, T+10 net, candidate pressure | repair contiguous causal-pair telemetry before rerun; do not promote from 48 aligned cases |
 | High-volume breakout score rescue | maximum-period replay rejected; production unchanged | `docs/specs/closed-bar-discovery-cadence.md` | top precision, T+10 net return, positive rate | retire profile; keep score floor 34 |

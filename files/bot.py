@@ -245,19 +245,12 @@ def _remember_positions_text(text: str) -> None:
 
 
 def _cached_unified_position_count() -> int:
-    try:
-        cached = int(_POSITION_ROWS_CACHE.get("count", 0) or 0)
-    except (TypeError, ValueError):
-        cached = 0
-    return max(cached, len(state.positions))
+    return len(_unified_position_rows(limit=None))
 
 
-def _cached_positions_text() -> str:
-    text = str(_POSITION_ROWS_CACHE.get("text_html") or "")
-    if text:
-        return text
+def _cached_positions_text(rows=None) -> str:
     max_pos = _unified_portfolio_limit()
-    count = min(_cached_unified_position_count(), max_pos)
+    count = min(len(rows) if rows is not None else _cached_unified_position_count(), max_pos)
     return (
         f"📊 <b>Единый портфель: {count}/{max_pos}</b>\n\n"
         "Список позиций обновляется в фоне. Нажмите еще раз через пару секунд."
@@ -281,12 +274,16 @@ def _agent_prediction_summary(pos: dict) -> str:
 
 
 def kb_main() -> InlineKeyboardMarkup:
+    return _portfolio_keyboard(_cached_unified_position_count())
+
+
+def _portfolio_keyboard(count: int) -> InlineKeyboardMarkup:
     # Единая кнопка с тремя состояниями:
     #   ▶️ Анализ + Мониторинг  — ни анализа, ни мониторинга нет
     #   🔄 Повторный анализ     — мониторинг уже работает (перезапустить анализ)
     #   ⏹ Стоп мониторинга     — остановить всё
     max_pos = _unified_portfolio_limit()
-    pos = min(_cached_unified_position_count(), max_pos)
+    pos = min(count, max_pos)
     pos_label = f"{pos}/{max_pos}"
     wl   = len(config.load_watchlist())
     hot  = len(state.hot_coins)
@@ -967,28 +964,23 @@ async def cmd_trends(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def cmd_positions(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
-    if not state.positions:
-        txt = "📊 Активных позиций нет."
-    else:
-        lines = [f"📊 Открытых позиций: {len(state.positions)}"]
-        for sym, pos in state.positions.items():
-            lines.append(
-                f"- {sym} [{pos.tf}] {signal_mode_label(getattr(pos, 'signal_mode', 'trend'))} "
-                f"entry={pos.entry_price:.6g} bars={pos.bars_elapsed}"
-            )
-        txt = "\n".join(lines)
+    txt, keyboard = await _portfolio_message()
     await _send_message_control(
-        ctx.application,
-        update.message.chat_id,
-        txt,
-        reply_markup=kb_main(),
-        timeout=1.2,
+        ctx.application, update.message.chat_id, txt,
+        parse_mode=ParseMode.HTML, reply_markup=keyboard, timeout=1.2,
     )
 
 
-def _build_positions_text_sync(hot_coins: list) -> str:
+async def _portfolio_message():
+    rows = _unified_position_rows(limit=None)
+    txt = await _fresh_positions_text_or_cache_async(rows)
+    return txt, _portfolio_keyboard(len(rows))
+
+
+def _build_positions_text_sync(hot_coins: list, rows_all=None) -> str:
     max_pos = _unified_portfolio_limit()
-    rows_all = _unified_position_rows(limit=None)
+    if rows_all is None:
+        rows_all = _unified_position_rows(limit=None)
     rows = rows_all[:max_pos]
     if not rows:
         return f"📊 Активных позиций нет.  <i>(лимит: {max_pos})</i>"
@@ -1176,13 +1168,13 @@ async def btn(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         # edit_message_text contract on ParseMode.HTML visible to regression tests.
         # Freshness guard: build the portfolio snapshot before sending it; the
         # cache is fallback-only so the first button press cannot show stale exits.
-        txt = await _fresh_positions_text_or_cache_async()
+        txt, keyboard = await _portfolio_message()
         await _send_message_control(
             ctx.application,
             chat_id,
             txt,
             parse_mode=ParseMode.HTML,
-            reply_markup=kb_main(),
+            reply_markup=keyboard,
             timeout=1.2,
         )
         return
@@ -1685,10 +1677,10 @@ async def _refresh_position_cache_async() -> None:
         log.warning("position cache refresh failed: %s", exc.__class__.__name__)
 
 
-async def _fresh_positions_text_or_cache_async() -> str:
+async def _fresh_positions_text_or_cache_async(rows=None) -> str:
     try:
         hot_coins = list(state.hot_coins)
-        text = await run_cpu(_build_positions_text_sync, hot_coins)
+        text = await run_cpu(_build_positions_text_sync, hot_coins, rows)
         log.info(
             "position cache refreshed: %s rows, text_len=%s",
             _cached_unified_position_count(),
@@ -1696,8 +1688,8 @@ async def _fresh_positions_text_or_cache_async() -> str:
         )
         return text
     except Exception as exc:
-        log.warning("position cache refresh failed; using cached positions text: %s", exc.__class__.__name__)
-        return _cached_positions_text()
+        log.warning("position cache refresh failed; using count only: %s", exc.__class__.__name__)
+        return _cached_positions_text(rows)
 
 
 async def _post_init(app: Application) -> None:

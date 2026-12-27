@@ -25,3 +25,19 @@ only if explicitly requested. Restore watchlist from prior revision if needed.
 Maximum history evidence is the existing p6-broad27 audit. This change
 does not relax any trading gate. Canary is one pinned chat. Check the startup
 receipt and first scan for both workers. Roll back focus on delivery failures.
+
+## Main portfolio restart safety
+
+All eight exit paths including rotation must atomically replace the open
+snapshot before sending, logging the exit or awaiting label updates. Only
+the current position object can commit once. On write failure keep the
+position and defer notification. Preserve the later save for canary outcome
+finalization. A crash after commit may lose a notification. Never replay a
+committed close on startup. No change to trading criteria or maximum history
+requirements. Canary check one restart against open symbols and exit counts.
+Rollback by reverting the source change while retaining the latest snapshot.
+
+Both /positions and the portfolio button use one fresh unified snapshot for
+text and both keyboard counters. Deduplicate by symbol, include fresh agent
+positions and apply the display limit. A previous higher count or cached
+message must never override a smaller current portfolio, including zero.
