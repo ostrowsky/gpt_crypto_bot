@@ -8,7 +8,7 @@ Crypto Trend Bot — Telegram interface.
   🔍 Анализ всего списка   → форвард-тест + активные сигналы по всем 100 монетам
   ▶️ Старт мониторинга     → запускает фоновый мониторинг
   ⏹ Стоп мониторинга      → останавливает мониторинг
-  📊 Активные сигналы      → открытые позиции + прогнозы
+  📈 P6                   → подтверждённые тренды и ожидание
   📋 Список монет          → просмотр / добавление / удаление
   ⚙️ Настройки             → текущие параметры стратегии
 """
@@ -81,12 +81,13 @@ from telegram.ext import (
     MessageHandler,
     filters,
 )
-from runtime_executors import install_default_io_executor, run_cpu, run_telegram_io
+from runtime_executors import install_default_io_executor, run_telegram_io
 from build_info import build_badge as _runtime_build_badge
 
 import config
 import botlog
 import p6_trends
+import trend_menu
 from monitor import (
     MonitorState,
     _build_full_watchlist_reports,
@@ -130,22 +131,6 @@ state.positions = load_positions()
 AGENT_POSITIONS_PATH = Path(__file__).resolve().parent / "agent_positions.json"
 AGENT_STATUS_PATH = Path(__file__).resolve().parent / ".runtime" / "market_agent_status.json"
 _menu_send_locks: dict[int, asyncio.Lock] = {}
-_POSITION_ROWS_CACHE: dict[str, object] = {
-    "count": len(state.positions),
-    "rows": [],
-    "text_html": "",
-}
-
-
-def _unified_portfolio_limit() -> int:
-    return int(
-        getattr(
-            config,
-            "UNIFIED_PORTFOLIO_MAX_POSITIONS",
-            getattr(config, "MAX_OPEN_POSITIONS", 6),
-        )
-        or 0
-    )
 
 
 def build_badge() -> str:
@@ -202,121 +187,15 @@ def _load_agent_positions() -> dict:
         return {}
 
 
-def _position_to_raw(pos) -> dict:
-    fields = (
-        "symbol", "tf", "entry_price", "entry_bar", "entry_ts", "entry_ema20",
-        "entry_slope", "entry_adx", "entry_rsi", "entry_vol_x",
-        "forecast_return_pct", "today_change_pct", "candidate_score_at_entry",
-        "ranker_final_score", "ranker_ev", "ranker_top_gainer_prob",
-        "four_h_context_score", "four_h_context_label", "predictions",
-        "bars_elapsed", "signal_mode", "trail_k", "max_hold_bars",
-        "trail_stop",
-    )
-    raw = {name: getattr(pos, name, None) for name in fields}
-    raw["symbol"] = str(raw.get("symbol") or "")
-    raw["tf"] = str(raw.get("tf") or "15m")
-    return raw
-
-
-def _main_positions_raw() -> dict:
-    return {sym: _position_to_raw(pos) for sym, pos in state.positions.items()}
-
-
-def _unified_position_rows(*, limit: int | None = None) -> list[dict]:
-    from unified_portfolio import ranked_unified_positions
-
-    rows = ranked_unified_positions(
-        _main_positions_raw(),
-        _load_agent_positions(),
-        limit=limit,
-    )
-    if limit is None:
-        _remember_position_rows(rows)
-    return rows
-
-
-def _remember_position_rows(rows: list[dict]) -> None:
-    _POSITION_ROWS_CACHE["rows"] = list(rows)
-    _POSITION_ROWS_CACHE["count"] = len(rows)
-
-
-def _remember_positions_text(text: str) -> None:
-    _POSITION_ROWS_CACHE["text_html"] = str(text or "")
-
-
-def _cached_unified_position_count() -> int:
-    return len(_unified_position_rows(limit=None))
-
-
-def _cached_positions_text(rows=None) -> str:
-    max_pos = _unified_portfolio_limit()
-    count = min(len(rows) if rows is not None else _cached_unified_position_count(), max_pos)
-    return (
-        f"📊 <b>Единый портфель: {count}/{max_pos}</b>\n\n"
-        "Список позиций обновляется в фоне. Нажмите еще раз через пару секунд."
-    )
-
-
-def _agent_prediction_summary(pos: dict) -> str:
-    predictions = pos.get("predictions") if isinstance(pos.get("predictions"), dict) else {}
-    horizons = list(predictions.keys()) or [3, 5, 10]
-    parts = []
-    for h in horizons:
-        result = predictions.get(str(h), predictions.get(h))
-        if result is None:
-            icon = "⏳"
-        elif result:
-            icon = "✅"
-        else:
-            icon = "❌"
-        parts.append(f"T+{h}: {icon}")
-    return "  ".join(parts)
-
-
 def kb_main() -> InlineKeyboardMarkup:
-    return _portfolio_keyboard(_cached_unified_position_count())
-
-
-def _portfolio_keyboard(count: int) -> InlineKeyboardMarkup:
-    # Единая кнопка с тремя состояниями:
-    #   ▶️ Анализ + Мониторинг  — ни анализа, ни мониторинга нет
-    #   🔄 Повторный анализ     — мониторинг уже работает (перезапустить анализ)
-    #   ⏹ Стоп мониторинга     — остановить всё
-    max_pos = _unified_portfolio_limit()
-    pos = min(count, max_pos)
-    pos_label = f"{pos}/{max_pos}"
-    wl   = len(config.load_watchlist())
-    hot  = len(state.hot_coins)
-    conf = len([r for r in state.hot_coins if r.today_confirmed])
-
-    if state.running:
-        main_btn = InlineKeyboardButton(
-            f"⏹ Стоп мониторинга  [{conf} подтв. | {pos} поз.]",
-            callback_data="stop_monitor",
-        )
-        rescan_btn = [InlineKeyboardButton(
-            f"🔄 Повторный анализ  [{hot} монет]",
-            callback_data="market_scan",
-        )]
-    else:
-        main_btn = InlineKeyboardButton(
-            f"▶️ Анализ + Мониторинг  ({wl} монет)",
-            callback_data="scan_and_start",
-        )
-        rescan_btn = [InlineKeyboardButton(
-            "🔍 Только анализ",
-            callback_data="market_scan",
-        )]
-
-    signals_lbl = f"📊 Позиции  [{pos_label}]" if pos else "📊 Позиции"
-    list_lbl    = f"📋 Список монет  [{wl}]"
-
+    wl = len(config.load_watchlist())
     return InlineKeyboardMarkup([
-        [main_btn],
-        rescan_btn,
-        [InlineKeyboardButton(signals_lbl, callback_data="positions")],
-        [InlineKeyboardButton(list_lbl,    callback_data="watchlist")],
-        [InlineKeyboardButton("⚙️ Настройки", callback_data="settings")],
+        [InlineKeyboardButton("📈 P6 · Подтверждённые тренды", callback_data="positions")],
+        [InlineKeyboardButton("👀 P6 · Ожидают подтверждения", callback_data="pending")],
+        [InlineKeyboardButton("🔎 Краткосрочные наблюдения", callback_data="short")],
+        [InlineKeyboardButton("🧪 Теневые модели", callback_data="shadow")],
+        [InlineKeyboardButton(f"📋 Список монет [{wl}]", callback_data="watchlist"),
+         InlineKeyboardButton("⚙️ Настройки", callback_data="settings")],
     ])
 
 
@@ -617,7 +496,7 @@ async def _answer_callback_fast(query, text: str | None = None) -> None:
 
 def _callback_ack_text(action: str) -> str | None:
     if action in {"positions"}:
-        return "Открываю позиции..."
+        return "Открываю тренды P6…"
     if action in {"market_scan", "scan_and_start"}:
         return "Анализ запущен..."
     if action == "stop_monitor":
@@ -637,6 +516,8 @@ async def _edit_or_send(query, app: Application, text: str, *, parse_mode=None, 
         )
         return
     except Exception as exc:
+        if "message is not modified" in str(exc).lower():
+            return
         log.warning("edit_message_text failed for action=%s: %s", getattr(query, "data", ""), exc)
     await _send_message_retry(
         app,
@@ -698,7 +579,7 @@ def _format_early_watch(now_ms: int, window_ms: int = 3600_000) -> str:
     return "\n".join(lines)
 
 def _format_analysis_result(in_play, skipped, title: str, scan: bool = False) -> str:
-    lines = [title, ""]
+    lines = ["🔎 *Краткосрочный анализ · 15м и 1ч*", title, ""]
 
     if in_play:
         active  = [r for r in in_play if r.signal_now]
@@ -890,19 +771,14 @@ def _update_hot_coins(state, in_play, skipped) -> None:
 
 
 def _main_menu_text() -> str:
-    wl     = config.load_watchlist()
-    status = "▶️ запущен" if state.running else "⏹ остановлен"
-    max_pos = _unified_portfolio_limit()
-    unified_pos = min(_cached_unified_position_count(), max_pos)
     return (
-        f"👋 *Crypto Trend Bot*\n\n"
-        f"{build_badge()}\n\n"
-        f"Мониторинг: {status}\n"
-        f"Монет в списке: *{len(wl)}*\n"
-        f"Монет «в игре» сегодня: *{len(state.hot_coins)}*\n"
-        f"Сигналов main: *{len(state.positions)}*\n"
-        f"Модельный портфель: *{unified_pos}/{max_pos}*\n"
-        f"/trends — многодневные тренды P6 без лимита позиций"
+        "📈 *P6 · Многодневные тренды*\n\n"
+        "Срез каждые 4 часа. Проверка роста через 12 часов после наблюдения.\n"
+        "Все подтверждённые тренды без ограничения капитала.\n\n"
+        "/positions — подтверждённые тренды\n"
+        "/trends TRX — история монеты\n"
+        "/short — отдельные наблюдения 15м и 1ч\n"
+        "/trends on и /trends off — уведомления P6"
     )
 
 
@@ -965,108 +841,33 @@ async def cmd_trends(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await _send_message_control(ctx.application, chat, message, timeout=4.0)
 
 
+async def _section_message(section, page=0):
+    states, problem = {}, ""
+    rows = []
+    if section == "short":
+        rows = trend_menu.short_rows(state.positions, _load_agent_positions())
+    elif section != "shadow":
+        states, problem = await asyncio.to_thread(trend_menu.snapshot)
+    text, menu = trend_menu.view(section, page, states, problem, rows, trend_menu.current_bar())
+    if section == "short":
+        controls = [[InlineKeyboardButton("🔄 Анализ 15м / 1ч", callback_data="market_scan")],
+                    [InlineKeyboardButton("⏹ Остановить сканер" if state.running else "▶️ Запустить сканер",
+                                          callback_data="stop_monitor" if state.running else "scan_and_start")]]
+        menu = InlineKeyboardMarkup(controls + list(menu.inline_keyboard))
+    return text, menu
+
+
+async def _send_section(app, chat_id, section):
+    text, menu = await _section_message(section)
+    await _send_message_control(app, chat_id, text, reply_markup=menu, timeout=4.0)
+
+
 async def cmd_positions(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
-    txt, keyboard = await _portfolio_message()
-    await _send_message_control(
-        ctx.application, update.message.chat_id, txt,
-        parse_mode=ParseMode.HTML, reply_markup=keyboard, timeout=1.2,
-    )
+    await _send_section(ctx.application, update.message.chat_id, "positions")
 
 
-async def _portfolio_message():
-    rows = _unified_position_rows(limit=None)
-    txt = await _fresh_positions_text_or_cache_async(rows)
-    return txt, _portfolio_keyboard(len(rows))
-
-
-def _build_positions_text_sync(hot_coins: list, rows_all=None) -> str:
-    max_pos = _unified_portfolio_limit()
-    if rows_all is None:
-        rows_all = _unified_position_rows(limit=None)
-    rows = rows_all[:max_pos]
-    if not rows:
-        return f"📊 Активных позиций нет.  <i>(лимит: {max_pos})</i>"
-
-    import html as _html
-    from monitor import _get_coin_group
-
-    MAX_LEN = 4000
-    filled = min(len(rows), max_pos)
-    port_bar = "█" * filled + "░" * max(0, max_pos - filled)
-    lines = [
-        f"📊 <b>Единый портфель: {len(rows)}/{max_pos}</b>\n",
-        f"<b>Top-{max_pos} по перспективности:</b> <code>{port_bar}</code>\n",
-    ]
-    if len(rows_all) > len(rows):
-        lines.append(f"<i>Скрыто слабее лимита: {len(rows_all) - len(rows)}</i>\n")
-
-    hot_by_symbol = {str(getattr(r, "symbol", "")): r for r in hot_coins}
-    from_scan_symbols = {
-        sym for sym, r in hot_by_symbol.items() if bool(getattr(r, "from_scan", False))
-    }
-    shown = 0
-    for idx, row in enumerate(rows, start=1):
-        pos = row["position"]
-        source = str(row["source"])
-        sym = str(row["symbol"])
-        tf = str(pos.get("tf") or "15m")
-        mode = str(pos.get("signal_mode") or "trend")
-        entry = float(pos.get("entry_price") or 0.0)
-        bars = int(pos.get("bars_elapsed") or 0)
-        slope = float(pos.get("entry_slope") or 0.0)
-        adx = float(pos.get("entry_adx") or 0.0)
-        score = float(row.get("score") or 0.0)
-        forecast_return = float(pos.get("forecast_return_pct") or 0.0)
-        today_change = float(pos.get("today_change_pct") or 0.0)
-        four_h_score = float(pos.get("four_h_context_score") or 0.0)
-        four_h_label = str(pos.get("four_h_context_label") or "")
-        scan_icon = " 🔍" if sym in from_scan_symbols else ""
-        grp = _get_coin_group(sym)
-        grp_str = f"  <i>[{_html.escape(grp)}]</i>" if grp else ""
-
-        ev_line = ""
-        coin_report = hot_by_symbol.get(sym)
-        today_accuracy = getattr(coin_report, "today_accuracy", None) if coin_report else None
-        if today_accuracy:
-            ev_parts = []
-            for h, fa in sorted(today_accuracy.items()):
-                expected_return = getattr(fa, "expected_return", None)
-                if fa.total > 0 and expected_return is not None:
-                    ev_icon = "▲" if expected_return > 0 else "▼"
-                    ev_parts.append(f"T+{h}:{fa.pct:.0f}%{ev_icon}{expected_return:+.2f}%")
-                elif fa.total > 0:
-                    ev_parts.append(f"T+{h}:{fa.pct:.0f}%")
-            if ev_parts:
-                ev_line = f"  📊 {' '.join(ev_parts)}\n"
-
-        four_h_line = ""
-        if four_h_label:
-            four_h_line = f"  🕓 4h: <code>{four_h_score:+.1f}</code> {_html.escape(four_h_label)}\n"
-
-        block = (
-            f"<b>{idx}. {_html.escape(sym)}</b>{scan_icon} <i>[{source}]</i>{grp_str}  "
-            f"<code>[{_html.escape(tf)}]</code>\n"
-            f"  🧭 {_html.escape(signal_mode_label(mode))}  "
-            f"score <code>{score:.1f}</code>  "
-            f"📈 slope <code>{slope:+.2f}%</code>  "
-            f"💪 ADX <code>{adx:.1f}</code>\n"
-            f"  💰 Вход: <code>{entry:.6g}</code>  "
-            f"⏱ {bars}б  "
-            f"forecast <code>{forecast_return:+.2f}%</code> today <code>{today_change:+.2f}%</code>\n"
-            + four_h_line
-            + ev_line
-            + f"  🎯 {_agent_prediction_summary(pos)}\n"
-        )
-        current_len = sum(len(l) for l in lines)
-        if current_len + len(block) > MAX_LEN:
-            remaining = len(rows) - shown
-            lines.append(f"\n<i>...и ещё {remaining} позиций</i>")
-            break
-        lines.append(block)
-        shown += 1
-    text = "\n".join(lines)
-    _remember_positions_text(text)
-    return text
+async def cmd_short(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    await _send_section(ctx.application, update.message.chat_id, "short")
 
 
 async def btn(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1158,122 +959,21 @@ async def btn(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await _edit_or_send(
             query,
             ctx.application,
-            f"⏹ *Мониторинг остановлен.*\n"
-            f"Открытых сигналов: {len(state.positions)}",
+            f"⏹ *Краткосрочный сканер остановлен.* P6 работает отдельно.\n"
+            f"Наблюдений сканера: {len(state.positions)}",
             parse_mode=ParseMode.MARKDOWN,
             reply_markup=kb_main(),
         )
 
-    # ── 📊 Активные сигналы ───────────────────────────────────────────────────
-    elif action == "positions":
-        # Source guard: positions are sent as a fresh message, but keep the
-        # edit_message_text contract on ParseMode.HTML visible to regression tests.
-        # Freshness guard: build the portfolio snapshot before sending it; the
-        # cache is fallback-only so the first button press cannot show stale exits.
-        txt, keyboard = await _portfolio_message()
-        await _send_message_control(
-            ctx.application,
-            chat_id,
-            txt,
-            parse_mode=ParseMode.HTML,
-            reply_markup=keyboard,
-            timeout=1.2,
-        )
-        return
-        max_pos = _unified_portfolio_limit()
-        rows_all = _unified_position_rows(limit=None)
-        rows = rows_all[:max_pos]
-        if not rows:
-            txt = f"📊 Активных позиций нет.  <i>(лимит: {max_pos})</i>"
-        else:
-            import html as _html
-            from monitor import _get_coin_group
-            MAX_LEN  = 4000
-            filled = min(len(rows), max_pos)
-            port_bar = "█" * filled + "░" * max(0, max_pos - filled)
-            lines = [
-                f"📊 <b>Единый портфель: {len(rows)}/{max_pos}</b>\n",
-                f"<b>Top-{max_pos} по перспективности:</b> <code>{port_bar}</code>\n",
-            ]
-            if len(rows_all) > len(rows):
-                lines.append(f"<i>Скрыто слабее лимита: {len(rows_all) - len(rows)}</i>\n")
-            shown = 0
-            for idx, row in enumerate(rows, start=1):
-                pos = row["position"]
-                source = str(row["source"])
-                sym = str(row["symbol"])
-                tf = str(pos.get("tf") or "15m")
-                mode = str(pos.get("signal_mode") or "trend")
-                entry = float(pos.get("entry_price") or 0.0)
-                bars = int(pos.get("bars_elapsed") or 0)
-                slope = float(pos.get("entry_slope") or 0.0)
-                adx = float(pos.get("entry_adx") or 0.0)
-                score = float(row.get("score") or 0.0)
-                forecast_return = float(pos.get("forecast_return_pct") or 0.0)
-                today_change = float(pos.get("today_change_pct") or 0.0)
-                four_h_score = float(pos.get("four_h_context_score") or 0.0)
-                four_h_label = str(pos.get("four_h_context_label") or "")
-                scan_icon = " 🔍" if any(
-                    r.symbol == sym and r.from_scan for r in state.hot_coins
-                ) else ""
-                grp = _get_coin_group(sym)
-                grp_str = f"  <i>[{_html.escape(grp)}]</i>" if grp else ""
+    elif action.partition(":")[0] in {"positions", "pending", "short", "shadow"}:
+        section, _, raw_page = action.partition(":")
+        if action == "positions":
+            # Also serve old portfolio buttons without overwriting historical messages.
+            await _send_section(ctx.application, chat_id, section)
+            return
+        text, keyboard = await _section_message(section, int(raw_page) if raw_page.isdigit() else 0)
+        await _edit_or_send(query, ctx.application, text, reply_markup=keyboard)
 
-                # EV из hot_coins если доступно
-                ev_line = ""
-                coin_report = next(
-                    (r for r in state.hot_coins if r.symbol == sym), None
-                )
-                if coin_report and coin_report.today_accuracy:
-                    ev_parts = []
-                    for h, fa in sorted(coin_report.today_accuracy.items()):
-                        expected_return = getattr(fa, "expected_return", None)
-                        if fa.total > 0 and expected_return is not None:
-                            ev_icon = "▲" if expected_return > 0 else "▼"
-                            ev_parts.append(f"T+{h}:{fa.pct:.0f}%{ev_icon}{expected_return:+.2f}%")
-                        elif fa.total > 0:
-                            ev_parts.append(f"T+{h}:{fa.pct:.0f}%")
-                    if ev_parts:
-                        ev_line = f"  📊 {' '.join(ev_parts)}\n"
-                four_h_line = ""
-                if four_h_label:
-                    four_h_line = f"  🕓 4h: <code>{four_h_score:+.1f}</code> {_html.escape(four_h_label)}\n"
-
-                block = (
-                    f"<b>{idx}. {_html.escape(sym)}</b>{scan_icon} <i>[{source}]</i>{grp_str}  "
-                    f"<code>[{_html.escape(tf)}]</code>\n"
-                    f"  🧭 {_html.escape(signal_mode_label(mode))}  "
-                    f"score <code>{score:.1f}</code>  "
-                    f"📈 slope <code>{slope:+.2f}%</code>  "
-                    f"💪 ADX <code>{adx:.1f}</code>\n"
-                    f"  💰 Вход: <code>{entry:.6g}</code>  "
-                    f"⏱ {bars}б  "
-                    f"forecast <code>{forecast_return:+.2f}%</code> today <code>{today_change:+.2f}%</code>\n"
-                    + four_h_line
-                    + ev_line
-                    + f"  🎯 {_agent_prediction_summary(pos)}\n"
-                )
-                current_len = sum(len(l) for l in lines)
-                if current_len + len(block) > MAX_LEN:
-                    remaining = len(rows) - shown
-                    lines.append(f"\n<i>...и ещё {remaining} позиций</i>")
-                    break
-                lines.append(block)
-                shown += 1
-            txt = "\n".join(lines)
-        # Positions are easier to miss when Telegram edits an older menu message.
-        # Send them as a fresh message so the button always has visible feedback.
-        await _send_message_retry(
-            ctx.application,
-            chat_id,
-            txt,
-            parse_mode=ParseMode.HTML,
-            reply_markup=kb_main(),
-            attempts=1,
-            timeout=1.2,
-        )
-
-    # ── 📋 Список монет ───────────────────────────────────────────────────────
     elif action == "watchlist" or action.startswith("watchlist:"):
         wl   = config.load_watchlist()
         total = len(wl)
@@ -1353,19 +1053,9 @@ async def btn(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         )
 
     elif action == "back_main":
-        wl = config.load_watchlist()
-        await _edit_or_send(
-            query,
-            ctx.application,
-            f"{build_badge()}\n\n"
-            f"Монет в списке: *{len(wl)}*  |  В игре: *{len(state.hot_coins)}*  |  "
-            f"Сигналов: *{len(state.positions)}*",
-            parse_mode=ParseMode.MARKDOWN,
-            reply_markup=kb_main(),
-        )
+        await _edit_or_send(query, ctx.application, _main_menu_text(),
+                            parse_mode=ParseMode.MARKDOWN, reply_markup=kb_main())
 
-
-# ── Text input (add / remove coin) ────────────────────────────────────────────
 
 async def cmd_why(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     """Команда /why SYMBOL — показывает почему нет сигнала по монете прямо сейчас."""
@@ -1483,9 +1173,9 @@ async def cmd_test(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
                 15 * 60 * 1000 if pos.tf == "15m" else 60 * 60 * 1000
             )
             lines.append(f"  {sym} [{pos.tf}] {pos.signal_mode} @{pos.entry_price:.6g} | {bars_in} баров")
-        pos_lines = "\n<b>💼 Открытые позиции:</b>\n" + "\n".join(lines)
+        pos_lines = "\n<b>🔎 Наблюдения сканера:</b>\n" + "\n".join(lines)
     else:
-        pos_lines = "\n💼 Открытых позиций: 0"
+        pos_lines = "\n🔎 Наблюдений сканера: 0"
 
     # Кулдауны
     cd_lines = ""
@@ -1664,7 +1354,7 @@ async def _auto_reanalyze(app: Application) -> None:
 
             if getattr(config, "AUTO_REANALYZE_TELEGRAM_REPORTS_ENABLED", False):
                 msg = (
-                    f"🔄 *Авто-реанализ* _{now_str}_\n"
+                    f"🔄 *Анализ 15м и 1ч* _{now_str}_\n"
                     f"Пересчитано {n} монет.\n"
                     f"Подтверждено: *{len(in_play)}*"
                     f"{mon_note}"
@@ -1678,31 +1368,8 @@ async def _auto_reanalyze(app: Application) -> None:
             log.exception("Auto-reanalyze error: %s", e)
 
 
-async def _refresh_position_cache_async() -> None:
-    try:
-        await _fresh_positions_text_or_cache_async()
-    except Exception as exc:
-        log.warning("position cache refresh failed: %s", exc.__class__.__name__)
-
-
-async def _fresh_positions_text_or_cache_async(rows=None) -> str:
-    try:
-        hot_coins = list(state.hot_coins)
-        text = await run_cpu(_build_positions_text_sync, hot_coins, rows)
-        log.info(
-            "position cache refreshed: %s rows, text_len=%s",
-            _cached_unified_position_count(),
-            len(text),
-        )
-        return text
-    except Exception as exc:
-        log.warning("position cache refresh failed; using count only: %s", exc.__class__.__name__)
-        return _cached_positions_text(rows)
-
-
 async def _post_init(app: Application) -> None:
     """При старте: уведомляет пользователей и автоматически запускает анализ+мониторинг."""
-    asyncio.create_task(_refresh_position_cache_async())
     asyncio.create_task(_auto_reanalyze(app))
     if config.P6_TRACKING_ENABLED:
         async def notify(chat, text):
@@ -1752,10 +1419,10 @@ async def _startup_scan_and_resume(app: Application) -> None:
             receipt = await app.bot.send_message(
                 chat_id=cid,
                 text=(
-                    f"🤖 *Бот перезапущен*\n\n"
+                    f"📈 *P6 · Многодневные тренды* · бот перезапущен\n\n"
                     f"{build_badge()}\n\n"
                     f"Монет в списке: *{len(wl)}*\n"
-                    + ("P6 · 4ч · подписка /trends on\n" if config.P6_TRACKING_ENABLED else "")
+                    + ("/positions — тренды P6 · /short — наблюдения\n" if config.P6_TRACKING_ENABLED else "")
                     + "Меню уже доступно. Фоновый анализ запускаю отдельно."
                 ),
                 parse_mode=ParseMode.MARKDOWN,
@@ -1779,7 +1446,7 @@ async def _startup_scan_and_resume(app: Application) -> None:
         if not state.running:
             state.task = asyncio.create_task(monitoring_loop(state, _make_broadcast_send(app)))
             state.running = True
-        mon_line = f"▶️ Мониторинг запущен | Монет: {len(state.hot_coins)}"
+        mon_line = f"▶️ Сканер 15м и 1ч | Монет: {len(state.hot_coins)}"
 
         from datetime import datetime, timezone
         now_str = datetime.now(timezone.utc).strftime("%H:%M UTC")
@@ -1874,6 +1541,7 @@ def main() -> None:
     app.add_handler(CommandHandler("start", cmd_start, block=False))
     app.add_handler(CommandHandler("menu",  cmd_start, block=False))
     app.add_handler(CommandHandler("positions", cmd_positions))
+    app.add_handler(CommandHandler("short", cmd_short))
     app.add_handler(CommandHandler("trends", cmd_trends))
     app.add_handler(CommandHandler("why",   cmd_why))
     app.add_handler(CommandHandler("test",  cmd_test))

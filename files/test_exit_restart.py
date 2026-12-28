@@ -54,19 +54,18 @@ class MenuTests(unittest.IsolatedAsyncioTestCase):
                 atexit.unregister(bot._release_lock)
                 bot._release_lock()
         pos = m.OpenPosition("ZILUSDT", "15m", 10, 0, 1000, 10, 1, 20, 50, 2)
-        agent = {"ZILUSDT|15m": bot._position_to_raw(pos)}
-        with patch.object(bot.state, "positions", {"ZILUSDT": pos}), \
-                patch.object(bot.state, "running", True), \
-                patch.object(bot, "_load_agent_positions", return_value=agent), \
-                patch.object(bot, "_POSITION_ROWS_CACHE", {"count": 3, "text_html": "old"}):
-            text, keyboard = await bot._portfolio_message()
-            self.assertIn("ZILUSDT", text)
-            self.assertIn("1/10", text)
-            for menu in (keyboard, bot.kb_main()):
-                labels = [b.text for row in menu.inline_keyboard for b in row]
-                self.assertTrue(any("1/10" in x for x in labels))
-                self.assertTrue(any("1 поз." in x for x in labels))
+        agent = {"ZILUSDT|15m": dict(symbol="ZILUSDT",tf="15m",entry_price=9)}
+        with patch.object(bot.state, "positions", {"ZILUSDT": pos}), patch.object(
+                bot, "_load_agent_positions", return_value=agent):
+            text, keyboard = await bot._section_message("short")
+            self.assertEqual(text.count("ZILUSDT"), 1)
+            self.assertIn("сканер 15m · 10", text)
+            self.assertIn("агент 15m · 9", text)
+            self.assertNotIn("score", text)
+            self.assertNotIn("forecast", text)
+            self.assertNotIn("Top-", text)
+            self.assertEqual(bot.kb_main().inline_keyboard[0][0].callback_data, "positions")
             agent.clear()
             with patch.object(bot.state, "positions", {}):
-                self.assertEqual(bot._cached_unified_position_count(), 0)
-                self.assertNotIn("ZILUSDT", bot._cached_positions_text())
+                text, _ = await bot._section_message("short")
+                self.assertNotIn("ZILUSDT", text)

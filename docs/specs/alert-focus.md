@@ -37,7 +37,17 @@ committed close on startup. No change to trading criteria or maximum history
 requirements. Canary check one restart against open symbols and exit counts.
 Rollback by reverting the source change while retaining the latest snapshot.
 
-Both /positions and the portfolio button use one fresh unified snapshot for
-text and both keyboard counters. Deduplicate by symbol, include fresh agent
-positions and apply the display limit. A previous higher count or cached
-message must never override a smaller current portfolio, including zero.
+## P6 primary menu
+
+Supersedes the unified portfolio display. /positions and historic positions
+callbacks list only current active P6 tracks after the existing 12-hour
+confirmation. Order by latest start and symbol, no capacity or score cutoff.
+Page 12 tracks at a time. Separate pending watches. Flag delayed data,
+never present a stale track as current. Retain /trends queries and opt-in.
+The short section and /short list scan and fresh agent prices alphabetically,
+one row per symbol with separate sources. No forecasts or rankings. Short
+controls affect only the main scanner. Shadow section is explanatory only.
+Keep short notifications, simulations and journal collection unchanged.
+Read-only presentation, no trading relaxation or new maximum history claim.
+Canary: one pinned chat, startup receipt, compare live sections with snapshots
+and check scanners. Rollback by reverting this interface revision.
