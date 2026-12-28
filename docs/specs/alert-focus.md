@@ -51,3 +51,14 @@ Keep short notifications, simulations and journal collection unchanged.
 Read-only presentation, no trading relaxation or new maximum history claim.
 Canary: one pinned chat, startup receipt, compare live sections with snapshots
 and check scanners. Rollback by reverting this interface revision.
+
+## P6 signal cards
+
+Reserve green buy and red sell headings for fresh live P6 start/end events
+on consecutive bars. Group by event kind and preserve Telegram limits.
+Use UTC, model price, paper status and gross change on exit. Watch and
+expired events never indicate entry. Positions and history are tracking
+only. Peak display uses the model peak and latest snapshot price, not
+intrabar highs. No order, gate or maximum history policy change.
+Canary: verify pinned startup and live snapshot, simulate cards locally.
+Rollback by reverting this presentation change.

@@ -195,6 +195,32 @@ def pages(lines):
     return result+[page] if page else result
 
 
+def signal_card(symbol, event):
+    """Only consecutive live bars reach this formatter. History uses event_text."""
+    kind = event["kind"]
+    asset = f"{symbol} [4h] · P6"
+    when = stamp(event["t"]) + " UTC"
+    if kind == "start":
+        return (f"🟢 СИГНАЛ ПОКУПКИ · P6\n{asset}\n"
+                f"💰 Цена входа модели {event['price']:.8g}\n"
+                f"🕓 {when}\n✅ Рост подтверждён через 12 часов\n"
+                "Пробный сигнал · без ордера")
+    if kind == "end":
+        change = 100*(event["price"]/event["buy"]-1)
+        return (f"🔴 СИГНАЛ ПРОДАЖИ · P6\n{asset}\n"
+                f"💰 Выход модели {event['price']:.8g} · {when}\n"
+                f"Вход {event['buy']:.8g} · {stamp(event['entry'])} UTC\n"
+                f"📊 Изменение {change:+.2f}% до издержек\n"
+                "Сопровождение завершено · без ордера")
+    if kind == "watch":
+        return (f"👀 НАБЛЮДЕНИЕ · входа пока нет\n{asset}\n"
+                f"Цена {event['price']:.8g} · {when}\n"
+                f"Проверка {stamp(event['t']+3)} UTC")
+    if kind == "expired":
+        return f"⚪ Вход отменён · рост не подтвердился\n{asset} · {when}"
+    return event_text(symbol, event)
+
+
 def event_text(symbol, event):
     label = {"watch": "Наблюдение", "start": "Рост подтверждён", "end": "Завершение",
              "unknown": "Разрыв данных", "expired": "Рост не подтверждён"}[event["kind"]]
@@ -212,7 +238,7 @@ def render(states, query, now):
     if key and selected not in states:
         return [f"{selected} · данных P6 нет."]
     current = {s: v for s, v in states.items() if s == selected} if key else states
-    lines = ["P6 · тренды 4ч · UTC · без ордеров"]
+    lines = ["📋 P6 · сопровождение и история · 4ч · UTC", "Здесь нет новых сигналов покупки."]
     alerts, delayed = [], []
     for sym, v in sorted(current.items()):
         fresh = v.get("cursor") == now and not v.get("error")
@@ -279,7 +305,7 @@ async def scan(watchlist, fetch, now, path=STATE):
             if state.get("ready") and state.get("closed_bar"):
                 tape[sym] = [state["price"], *state["closed_bar"], fresh]
             states[sym] = state
-            notices.extend(event_text(sym, event) for event in fresh)
+            notices.extend((event["kind"], signal_card(sym, event)) for event in fresh)
         except Exception as exc:
             states[sym] = dict(old, error=type(exc).__name__)
             log.warning("P6 %s unavailable (%s)", sym, type(exc).__name__)
@@ -295,7 +321,11 @@ async def scan(watchlist, fetch, now, path=STATE):
     log.info("P6 symbols=%d unavailable=%d active=%d", len(states),
              sum(bool(v.get("error")) for v in states.values()),
              sum(len(v.get("active", [])) for v in states.values()))
-    return pages(["P6 · 4ч · UTC · без ордеров", *sorted(notices)]) if notices else []
+    messages = []
+    for kind in ("end", "start", "watch", "expired", "unknown"):
+        cards = sorted(card for k, card in notices if k == kind)
+        messages.extend(s.rstrip() for s in pages([card+"\n" for card in cards]))
+    return messages
 
 
 async def deliver(messages, send, path):

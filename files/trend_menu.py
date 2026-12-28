@@ -55,9 +55,9 @@ def view(section, page, states, problem, short, now):
                 Markup([[Button("‹ Меню", callback_data="back_main")]]))
     else:
         confirmed = section == "positions"
-        title = "📈 P6 · Подтверждённые тренды" if confirmed else "👀 P6 · Ожидают подтверждения"
+        title = "📊 Позиции P6 · сопровождение" if confirmed else "👀 P6 · входа пока нет"
         note = "4ч · UTC · срез " + p6.stamp(now) + "\n"
-        note += ("Сначала новые. Изменение от входа до цены среза." if confirmed
+        note += ("Это прежние входы модели. Новых сигналов покупки здесь нет." if confirmed
                  else "Проверка через 12 часов после начала наблюдения.")
         if delayed:
             note += f"\nБез свежей оценки по {len(delayed)} монетам. Подробности в /trends."
@@ -65,8 +65,11 @@ def view(section, page, states, problem, short, now):
         for sym, pos, price in active if confirmed else pending:
             if confirmed:
                 delta = (price/pos["buy"]-1)*100
-                lines.append(f"{sym} · {delta:+.2f}% · с {p6.stamp(pos['t'])}\n"
-                             f"Вход {pos['buy']:.8g} → {price:.8g} · пик {pos['peak']:.8g}")
+                peak = max(pos["peak"], price)
+                lines.append(f"🔹 {sym} [4h] · {delta:+.2f}%\n"
+                             f"💰 Вход {pos['buy']:.8g} · {p6.stamp(pos['t'])}\n"
+                             f"📍 Цена среза {price:.8g} · пик {peak:.8g}\n"
+                             f"📉 От пика {(price/peak-1)*100:.2f}% · прошло {(now-pos['t'])*4} ч")
             else:
                 lines.append(f"{sym} · {pos['buy']:.8g} · проверка {p6.stamp(pos['t']+3)}")
         if problem:

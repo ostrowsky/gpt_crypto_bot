@@ -190,8 +190,8 @@ def _load_agent_positions() -> dict:
 def kb_main() -> InlineKeyboardMarkup:
     wl = len(config.load_watchlist())
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📈 P6 · Подтверждённые тренды", callback_data="positions")],
-        [InlineKeyboardButton("👀 P6 · Ожидают подтверждения", callback_data="pending")],
+        [InlineKeyboardButton("📊 Позиции P6 · сопровождение", callback_data="positions")],
+        [InlineKeyboardButton("👀 Наблюдение · входа пока нет", callback_data="pending")],
         [InlineKeyboardButton("🔎 Краткосрочные наблюдения", callback_data="short")],
         [InlineKeyboardButton("🧪 Теневые модели", callback_data="shadow")],
         [InlineKeyboardButton(f"📋 Список монет [{wl}]", callback_data="watchlist"),
@@ -773,9 +773,11 @@ def _update_hot_coins(state, in_play, skipped) -> None:
 def _main_menu_text() -> str:
     return (
         "📈 *P6 · Многодневные тренды*\n\n"
-        "Срез каждые 4 часа. Проверка роста через 12 часов после наблюдения.\n"
-        "Все подтверждённые тренды без ограничения капитала.\n\n"
-        "/positions — подтверждённые тренды\n"
+        "🟢 СИГНАЛ ПОКУПКИ — новый вход модели\n"
+        "🔴 СИГНАЛ ПРОДАЖИ — выход модели\n"
+        "👀 Наблюдение — входа пока нет\n"
+        "Пробные сигналы, ордера не выставляются.\n\n"
+        "/positions — сопровождение прежних входов\n"
         "/trends TRX — история монеты\n"
         "/short — отдельные наблюдения 15м и 1ч\n"
         "/trends on и /trends off — уведомления P6"
@@ -1422,7 +1424,8 @@ async def _startup_scan_and_resume(app: Application) -> None:
                     f"📈 *P6 · Многодневные тренды* · бот перезапущен\n\n"
                     f"{build_badge()}\n\n"
                     f"Монет в списке: *{len(wl)}*\n"
-                    + ("/positions — тренды P6 · /short — наблюдения\n" if config.P6_TRACKING_ENABLED else "")
+                    + ("🟢 Покупка и 🔴 Продажа — отдельные сигналы модели.\n"
+                       "📊 Позиции — сопровождение прежних входов.\n" if config.P6_TRACKING_ENABLED else "")
                     + "Меню уже доступно. Фоновый анализ запускаю отдельно."
                 ),
                 parse_mode=ParseMode.MARKDOWN,

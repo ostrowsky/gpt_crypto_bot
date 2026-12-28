@@ -14,6 +14,16 @@ def bars(n=440):
 
 
 class TrendTests(unittest.TestCase):
+    def test_signal_card_is_live_only(self):
+        start = dict(kind="start", t=439, price=100, watch=436)
+        end = dict(kind="end", t=445, entry=439, buy=100, price=95)
+        self.assertIn("🟢 СИГНАЛ ПОКУПКИ", p.signal_card("TESTUSDT", start))
+        self.assertNotIn("СИГНАЛ ПОКУПКИ", p.event_text("TESTUSDT", start))
+        self.assertIn("🔴 СИГНАЛ ПРОДАЖИ", p.signal_card("TESTUSDT", end))
+        self.assertIn("-5.00%", p.signal_card("TESTUSDT", end))
+        for kind in ("watch", "expired", "unknown"):
+            self.assertNotIn("СИГНАЛ", p.signal_card("TESTUSDT",dict(start,kind=kind)))
+
     def test_short_listing_is_warming_not_an_alert(self):
         state, events = p.update({"error":"ValueError"}, bars(32), 31, True)
         self.assertFalse(state["ready"])
