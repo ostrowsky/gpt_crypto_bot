@@ -2173,6 +2173,7 @@ async def _amain(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    config.SPOT_KLINES_PER_SECOND = 9
     args = parse_args()
     asyncio.run(_amain(args))
 

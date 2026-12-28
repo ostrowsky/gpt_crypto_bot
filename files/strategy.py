@@ -220,12 +220,29 @@ class CoinReport:
 
 # ── Binance fetch ──────────────────────────────────────────────────────────────
 
+_next_request = {}
+
+
+def _reserve_request(interval, limit, rate, now):
+    # The full discovery sweep queues >1000 requests. Keep 4h scans independent.
+    lane = "p6" if interval == "4h" and limit == 1000 else "regular"
+    slot = max(now, _next_request.get(lane, 0.))
+    _next_request[lane] = slot + 1 / (5 if lane == "p6" else rate)
+    return slot - now
+
+
 async def fetch_klines(
     session:  aiohttp.ClientSession,
     symbol:   str,
     interval: str,
     limit:    int = config.HISTORY_LIMIT,
+    *,
+    minimum_bars: int = 60,
 ) -> Optional[np.ndarray]:
+    rate = getattr(config, "SPOT_KLINES_PER_SECOND", 0)
+    if rate:
+        loop = asyncio.get_running_loop()
+        await asyncio.sleep(_reserve_request(interval, limit, rate, loop.time()))
     url = f"{config.BINANCE_REST}/api/v3/klines"
     try:
         async with session.get(
@@ -238,7 +255,7 @@ async def fetch_klines(
     except Exception:
         return None
 
-    if not isinstance(js, list) or len(js) < 60:
+    if not isinstance(js, list) or len(js) < minimum_bars:
         return None
 
     arr = np.zeros(len(js), dtype=[

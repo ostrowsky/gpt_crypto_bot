@@ -320,8 +320,10 @@ def _portfolio_keyboard(count: int) -> InlineKeyboardMarkup:
     ])
 
 
-def kb_watchlist() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([
+def kb_watchlist(page=0, pages=1) -> InlineKeyboardMarkup:
+    nav = [InlineKeyboardButton(label, callback_data=f"watchlist:{i}")
+           for label, i in (("◀", page-1), ("▶", page+1)) if 0 <= i < pages]
+    return InlineKeyboardMarkup(([nav] if nav else []) + [
         [InlineKeyboardButton("➕ Добавить монету", callback_data="add_coin")],
         [InlineKeyboardButton("➖ Удалить монету",  callback_data="del_coin")],
         [InlineKeyboardButton("🔙 Назад",           callback_data="back_main")],
@@ -1272,15 +1274,20 @@ async def btn(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         )
 
     # ── 📋 Список монет ───────────────────────────────────────────────────────
-    elif action == "watchlist":
+    elif action == "watchlist" or action.startswith("watchlist:"):
         wl   = config.load_watchlist()
+        total = len(wl)
+        pages = max(1, (total+149)//150)
+        index = action.partition(":")[2]
+        page = min(int(index) if index.isdigit() else 0, pages-1)
+        wl = wl[150*page:150*(page+1)]
         rows = [wl[i:i+5] for i in range(0, len(wl), 5)]
         grid = "\n".join("  ".join(f"`{s}`" for s in row) for row in rows)
-        txt  = f"📋 *Ваш список монет* ({len(wl)} шт.):\n\n{grid}"
+        txt  = f"📋 *Binance Spot* · {total} · {page+1}/{pages}\n\n{grid}"
         await _edit_or_send(
             query,
             ctx.application,
-            _safe_truncate(txt), parse_mode=ParseMode.MARKDOWN, reply_markup=kb_watchlist(),
+            _safe_truncate(txt), parse_mode=ParseMode.MARKDOWN, reply_markup=kb_watchlist(page, pages),
         )
 
     elif action == "add_coin":
@@ -1371,7 +1378,7 @@ async def cmd_why(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     symbol = parts[1].upper()
-    if not symbol.endswith("USDT"):
+    if not symbol.endswith("USDT") and symbol not in config.load_watchlist():
         symbol += "USDT"
 
     await update.message.reply_text(
@@ -1543,7 +1550,8 @@ async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
 
     ticker = update.message.text.strip().upper()
     wl     = config.load_watchlist()
-    if awaiting in {"add_coin", "del_coin"} and not re.fullmatch(r"[A-Z0-9]+USDT", ticker):
+    if (awaiting in {"add_coin", "del_coin"} and ticker not in wl
+            and not (ticker.isalnum() and (ticker.endswith("USDT") or ticker == "USDTUSD"))):
         await update.message.reply_text(
             "⚠️ Тикер должен быть в формате `SYMBOLUSDT`, например `SOLUSDT`.",
             parse_mode=ParseMode.MARKDOWN,
@@ -1703,7 +1711,9 @@ async def _post_init(app: Application) -> None:
             await _send_message_control(app, chat, text, timeout=4.0, require_delivery=True)
 
         app.bot_data["p6_worker"] = asyncio.create_task(
-            p6_trends.run(config.load_watchlist, fetch_klines, notify), name="p6-watchlist")
+            p6_trends.run(config.load_watchlist,
+                          lambda *args, **kw: fetch_klines(*args, **kw, minimum_bars=1),
+                          notify), name="p6-watchlist")
 
     # ML: запускаем фоновый сборщик данных (каждые 15 минут обновляет ml_dataset.jsonl)
     # Важно: data_collector импортируется здесь чтобы не создавать циклических импортов
@@ -1828,6 +1838,7 @@ async def _on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     log.exception("Unhandled error: %s", context.error)
 
 def main() -> None:
+    config.SPOT_KLINES_PER_SECOND = 12
     install_default_io_executor()
     token = config.TELEGRAM_BOT_TOKEN
     if not token:

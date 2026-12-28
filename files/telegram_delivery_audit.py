@@ -5,9 +5,10 @@ import re
 from typing import Any
 
 
-_SYMBOL_RE = re.compile(r"(?<![A-Z0-9])([A-Z0-9]{2,20}USDT)(?![A-Z0-9])")
+_PAIR = r"(?:USDTUSD|[A-Z0-9\u3400-\u9fff]{1,32}USDT)"
+_SYMBOL_RE = re.compile(r"(?<!\w)(" + _PAIR + r")(?!\w)")
 _TF_RE = re.compile(r"\[(15m|1h|4h|1d)\]")
-_MARKDOWN_SYMBOL_RE = re.compile(r"\*([A-Z0-9]{2,20}USDT)\*")
+_MARKDOWN_SYMBOL_RE = re.compile(r"\*(" + _PAIR + r")\*")
 
 
 def chat_id_hash(chat_id: int | str) -> str:

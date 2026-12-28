@@ -147,6 +147,8 @@ def advance(state, bars, allow=True):
             state["pending"] = dict(t=now, buy=price)
             events.append(dict(kind="watch", t=now, price=price, rank=int(not core[i-1])))
     state.update(cursor=int(t[-1]), ready=bool(np.isfinite(sd[-1])), price=float(o[-1]))
+    if state["ready"]:
+        state["closed_bar"] = [float(c[-2]), float(sd[-1])]
     return events
 
 
@@ -260,6 +262,7 @@ async def scan(watchlist, fetch, now, path=STATE):
     states = {k: v for k, v in states.items() if k in targets}
     sem = asyncio.Semaphore(4)
     notices = []
+    tape = {}
 
     async def one(sym):
         old = states.get(sym, {})
@@ -269,6 +272,12 @@ async def scan(watchlist, fetch, now, path=STATE):
             async with sem:
                 bars = await fetch(sym)
                 state, fresh = await asyncio.to_thread(update, old, bars, now, sym in symbols)
+            if not old.get("cursor"):
+                # Historical signals used for warm-up were never announced.
+                state["active"] = []
+                state.pop("pending", None)
+            if state.get("ready") and state.get("closed_bar"):
+                tape[sym] = [state["price"], *state["closed_bar"], fresh]
             states[sym] = state
             notices.extend(event_text(sym, event) for event in fresh)
         except Exception as exc:
@@ -277,6 +286,12 @@ async def scan(watchlist, fetch, now, path=STATE):
 
     await asyncio.gather(*(one(sym) for sym in sorted(targets)))
     store(path, states)
+    if tape:
+        try:
+            target = path.parent / "p6_forward" / f"{now}.json"
+            store(target, {**load(target), **tape})
+        except Exception:
+            log.exception("P6 measurement gap at %d", now)
     log.info("P6 symbols=%d unavailable=%d active=%d", len(states),
              sum(bool(v.get("error")) for v in states.values()),
              sum(len(v.get("active", [])) for v in states.values()))

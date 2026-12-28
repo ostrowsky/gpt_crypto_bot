@@ -125,6 +125,13 @@ def build_report(
         "focus_symbols": focus_findings,
         "next_actions": _next_actions(latest, status, feedback, focus_findings, shadow_reentry, shadow_tail_selector, shadow_entry_admission, blocker_reward, portfolio_replacement),
     }
+    if reports_dir.resolve() == REPORT_DIR.resolve() and latest.day != "unknown":
+        import spot_digest
+        daily = spot_digest.build(ROOT, latest.day)
+        quality = _load_json(reports_dir / f"signal_quality_{latest.day}_final.json")
+        if (quality.get("coverage") or {}).get("status") == "ok":
+            daily["quality"] = quality.get("summary", {})
+        payload["spot_daily"] = daily
     text = render_text(payload)
     output_json.parent.mkdir(parents=True, exist_ok=True)
     output_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -134,6 +141,9 @@ def build_report(
 
 
 def render_text(report: dict[str, Any]) -> str:
+    if "spot_daily" in report:
+        import spot_digest
+        return spot_digest.render(report)
     latest = report.get("latest") or {}
     rolling = report.get("rolling") or {}
     verdict = report.get("verdict") or {}

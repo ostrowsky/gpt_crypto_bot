@@ -14,6 +14,13 @@ def bars(n=440):
 
 
 class TrendTests(unittest.TestCase):
+    def test_short_listing_is_warming_not_an_alert(self):
+        state, events = p.update({"error":"ValueError"}, bars(32), 31, True)
+        self.assertFalse(state["ready"])
+        self.assertEqual(state["cursor"], 31)
+        self.assertNotIn("error", state)
+        self.assertEqual(events, [])
+
     def test_current_candle_not_used(self):
         b = bars()
         state = {}
@@ -115,6 +122,9 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             symbols = [f"T{i}USDT" for i in range(15)]
             self.assertEqual(await p.scan(symbols, fetch, 439, path), [])
             self.assertEqual(len(p.load(path)), 15)
+            tape = path.parent / "p6_forward"
+            self.assertTrue(all(not v[3] for v in p.load(tape/"439.json").values()))
+            self.assertTrue(all(not v["active"] for v in p.load(path).values()))
             self.assertEqual(await p.scan(symbols, fetch, 439, path), [])
             self.assertEqual(len(calls), 15)
             state = dict(cursor=438, ready=True, pending=dict(t=436, buy=100), active=[])
@@ -122,6 +132,7 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             notifications = await p.scan([], fetch, 439, path)
             self.assertEqual(sum(len(v["active"]) for v in p.load(path).values()), 15)
             self.assertIn("T14USDT", "".join(notifications))
+            self.assertEqual(p.load(tape/"439.json")["T14USDT"][3][0]["kind"], "start")
             self.assertEqual(await p.scan([], fetch, 439, path), [])
 
     async def test_bad_fetch_is_unknown_and_retried(self):
